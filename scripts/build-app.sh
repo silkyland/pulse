@@ -17,11 +17,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Pulse"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
-mkdir -p "$APP/Contents/Resources/th.lproj"
-cat > "$APP/Contents/Resources/th.lproj/InfoPlist.strings" <<'STRINGS'
-"NSAppleEventsUsageDescription" = "Pulse จะขอรหัสผ่านผู้ดูแลระบบของ Mac เฉพาะตอนที่คุณหยุดโปรเซสของระบบเท่านั้น";
-"NSHumanReadableCopyright" = "© 2026 Bundit Nuntates · Devded.com";
-STRINGS
+cp -R Resources/en.lproj Resources/th.lproj "$APP/Contents/Resources/"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -58,7 +54,9 @@ if [ -z "$IDENTITY" ]; then
 fi
 if [ -n "$IDENTITY" ]; then
   # Hardened runtime so the same build can be notarized once a Developer ID exists.
-  codesign --force --options runtime --timestamp=none \
+  # Notarization requires Apple's secure timestamp; development builds skip it (works offline).
+  case "$IDENTITY" in "Developer ID"*) TS="--timestamp" ;; *) TS="--timestamp=none" ;; esac
+  codesign --force --options runtime $TS \
     --entitlements scripts/Pulse.entitlements --sign "$IDENTITY" "$APP"
   echo "Signed with: $IDENTITY"
 else

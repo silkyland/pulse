@@ -9,6 +9,19 @@ Bundle ID `com.devded.pulse` · © 2026 Bundit Nuntates · [Devded.com](https://
 open build/Pulse.app
 ```
 
+### Xcode
+Open `Pulse.xcodeproj` (generated from `project.yml` by [XcodeGen](https://github.com/yonaskolb/XcodeGen);
+after changing `project.yml` or adding files, run `xcodegen generate`). Signing is automatic with team
+`NAL3DNSG7G`, hardened runtime on, App Sandbox off (Pulse must read other processes).
+
+**Share with other Macs (Developer ID + notarization) from Xcode:**
+1. Product ▸ Archive (destination: My Mac).
+2. Organizer ▸ **Distribute App** ▸ **Direct Distribution** ▸ Distribute. Xcode creates the Developer ID
+   certificate if it is missing, uploads to Apple's notary service, waits and staples the ticket.
+3. Export ▸ you get a `Pulse.app` that opens on any Mac without a Gatekeeper warning.
+
+The command-line route (`scripts/notarize.sh`) does the same thing without Xcode; see *Signing and sharing*.
+
 ## Screens
 - **Overview** — one-sentence health verdict, CPU/memory rings, load history, network, per-core bars, busiest processes.
 - **Processes** — every process (incl. root), sortable, searchable (⌘F), right-click menu, details panel.

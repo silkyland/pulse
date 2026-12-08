@@ -1,0 +1,51 @@
+# XcodeGen spec. Regenerate the project after editing: `xcodegen generate`
+# Pulse.xcodeproj is generated — edit this file, not the project.
+name: Pulse
+options:
+  bundleIdPrefix: com.devded
+  developmentLanguage: en
+  deploymentTarget:
+    macOS: "15.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Pulse:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources/Pulse
+      - path: Resources/AppIcon.icns
+        buildPhase: resources
+      - path: Resources/en.lproj
+        buildPhase: resources
+      - path: Resources/th.lproj
+        buildPhase: resources
+    info:
+      path: Resources/Info.plist
+      properties:
+        CFBundleName: Pulse
+        CFBundleDisplayName: Pulse
+        CFBundleIconFile: AppIcon
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en, th]
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        LSApplicationCategoryType: public.app-category.utilities
+        NSHighResolutionCapable: true
+        NSHumanReadableCopyright: "© 2026 Bundit Nuntates · Devded.com"
+        NSAppleEventsUsageDescription: Pulse asks macOS for your administrator password only when you stop a process owned by the system.
+    settings:
+      base:
+        PRODUCT_NAME: Pulse
+        PRODUCT_BUNDLE_IDENTIFIER: com.devded.pulse
+        DEVELOPMENT_TEAM: NAL3DNSG7G
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "Apple Development"
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_ENTITLEMENTS: scripts/Pulse.entitlements
+        # Pulse reads other processes via ps/nettop/libproc; the App Sandbox would block that.
+        ENABLE_APP_SANDBOX: NO
