@@ -2,15 +2,10 @@ import SwiftUI
 import AppKit
 import QuartzCore
 
-// Everything that moves continuously lives here, in Core Animation. CA animations run in
-// macOS's render server, so they cost Pulse almost no CPU per frame — unlike SwiftUI
-// animations, which re-run the whole window's layout on every frame.
+// MARK: - Background lines
 
-private extension Color {
-    var cg: CGColor { NSColor(self).usingColorSpace(.sRGB)?.cgColor ?? NSColor(self).cgColor }
-}
-
-// MARK: - Ambient lines & particles
+/// One drawing per screen: orbits, waves, frames, platters, a globe. Single-weight hairlines
+/// in the text colour, so they read as engraving on the housing and never compete with data.
 
 struct AmbientBackdrop: NSViewRepresentable {
     let module: Module
@@ -69,11 +64,8 @@ final class AmbientView: NSView {
     private let host = CALayer()
     private let spotlight = CAGradientLayer()
     private let stage = CALayer()
-    private let lineGradient = CAGradientLayer()
-    private let lineMask = CAShapeLayer()
-    private let dotGradient = CAGradientLayer()
-    private let dotMask = CAShapeLayer()
-    private let emitter = CAEmitterLayer()
+    private let lines = CAShapeLayer()
+    private let signals = CAShapeLayer()
     private var module: Module?
     private var builtFor: CGSize = .zero
     private var running = true
@@ -86,29 +78,20 @@ final class AmbientView: NSView {
         wantsLayer = true
         layer?.masksToBounds = true
 
-        lineMask.fillColor = nil
-        lineMask.strokeColor = NSColor.white.cgColor
-        lineMask.lineWidth = 1.1
-        lineMask.lineJoin = .round
-        lineGradient.mask = lineMask
-        lineGradient.opacity = 0.3
-        lineGradient.startPoint = CGPoint(x: 0, y: 0)
-        lineGradient.endPoint = CGPoint(x: 1, y: 1)
+        lines.fillColor = nil
+        lines.strokeColor = NSColor(Theme.text.opacity(0.17)).cgColor
+        lines.lineWidth = 1
+        lines.lineJoin = .round
 
-        dotMask.fillColor = nil
-        dotMask.strokeColor = NSColor.white.cgColor
-        dotMask.lineWidth = 2.8
-        dotMask.lineCap = .round
-        dotMask.lineDashPattern = [0.1, 86]
-        dotGradient.mask = dotMask
-        dotGradient.opacity = 0.75
-        dotGradient.startPoint = CGPoint(x: 0, y: 0)
-        dotGradient.endPoint = CGPoint(x: 1, y: 1)
+        signals.fillColor = nil
+        signals.strokeColor = NSColor(Theme.ink.opacity(0.8)).cgColor
+        signals.lineWidth = 2.5
+        signals.lineCap = .round
+        signals.lineDashPattern = [0.1, 172]
 
-        stage.addSublayer(lineGradient)
-        stage.addSublayer(dotGradient)
+        stage.addSublayer(lines)
+        stage.addSublayer(signals)
         host.addSublayer(stage)
-        host.addSublayer(emitter)
         // Lines live around the hero and fade out before they reach the edges or the sidebar.
         spotlight.type = .radial
         spotlight.colors = [NSColor.white.cgColor, NSColor.white.withAlphaComponent(0.55).cgColor, NSColor.clear.cgColor]
@@ -118,7 +101,6 @@ final class AmbientView: NSView {
         fade.mask = fadeMask
         fade.addSublayer(host)
         layer?.addSublayer(fade)
-        configureEmitter()
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -133,7 +115,6 @@ final class AmbientView: NSView {
         let animated = module != nil
         module = m
         rebuild(animated: animated)
-        recolor(animated: animated)
     }
 
     override func layout() {
@@ -142,12 +123,12 @@ final class AmbientView: NSView {
         builtFor = bounds.size
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        for l in [fade, fadeMask, host, spotlight, stage, lineGradient, lineMask, dotGradient, dotMask, emitter] { l.frame = bounds }
+        for l in [fade, fadeMask, host, spotlight, stage, lines, signals] { l.frame = bounds }
         let (c, s) = hero
         let w = max(bounds.width, 1), h = max(bounds.height, 1)
         spotlight.startPoint = CGPoint(x: c.x / w, y: c.y / h)
         spotlight.endPoint = CGPoint(x: (c.x + s * 1.55) / w, y: (c.y + s * 1.55) / h)
-        fadeMask.startPoint = CGPoint(x: 236 / w, y: 0.5)
+        fadeMask.startPoint = CGPoint(x: 240 / w, y: 0.5)
         fadeMask.endPoint = CGPoint(x: 340 / w, y: 0.5)
         CATransaction.commit()
         rebuild(animated: false)
@@ -176,19 +157,17 @@ final class AmbientView: NSView {
             host.timeOffset = 0
             host.beginTime = 0
             host.beginTime = host.convertTime(CACurrentMediaTime(), from: nil) - paused
-            emitter.birthRate = reduceMotion ? 0 : 1
         } else {
             let t = host.convertTime(CACurrentMediaTime(), from: nil)
             host.speed = 0
             host.timeOffset = t
-            emitter.birthRate = 0
         }
     }
 
     // MARK: Geometry
 
     private var hero: (c: CGPoint, s: CGFloat) {
-        let sidebar: CGFloat = 236
+        let sidebar: CGFloat = 240
         let w = max(bounds.width - sidebar, 1)
         return (CGPoint(x: sidebar + w * 0.68, y: bounds.height * 0.3), min(w, bounds.height) * 0.44)
     }
@@ -212,7 +191,7 @@ final class AmbientView: NSView {
         let base = path(m, phase: 0)
         let alt = path(m, phase: 1)
 
-        for shape in [lineMask, dotMask] {
+        for shape in [lines, signals] {
             let from = shape.presentation()?.path ?? shape.path
             shape.removeAnimation(forKey: "morph")
             shape.removeAnimation(forKey: "breathe")
@@ -223,21 +202,19 @@ final class AmbientView: NSView {
 
             var settle: CFTimeInterval = 0
             if animated, !reduceMotion, let from {
-                let spring = CASpringAnimation(keyPath: "path")
-                spring.fromValue = from
-                spring.toValue = base
-                spring.mass = 1
-                spring.stiffness = 60
-                spring.damping = 13
-                spring.duration = spring.settlingDuration
-                shape.add(spring, forKey: "morph")
-                settle = spring.duration
+                let morph = CABasicAnimation(keyPath: "path")
+                morph.fromValue = from
+                morph.toValue = base
+                morph.duration = 0.5
+                morph.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1, 0.36, 1)
+                shape.add(morph, forKey: "morph")
+                settle = morph.duration
             }
             if !reduceMotion {
                 let breathe = CABasicAnimation(keyPath: "path")
                 breathe.fromValue = base
                 breathe.toValue = alt
-                breathe.duration = 7
+                breathe.duration = 12
                 breathe.autoreverses = true
                 breathe.repeatCount = .infinity
                 breathe.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
@@ -246,223 +223,22 @@ final class AmbientView: NSView {
             }
         }
 
-        if !reduceMotion, dotMask.animation(forKey: "flow") == nil {
+        if !reduceMotion, signals.animation(forKey: "flow") == nil {
             let flow = CABasicAnimation(keyPath: "lineDashPhase")
             flow.fromValue = 0
-            flow.toValue = -86.1
-            flow.duration = 3.2
+            flow.toValue = -172.1
+            flow.duration = 9
             flow.repeatCount = .infinity
-            dotMask.add(flow, forKey: "flow")
+            signals.add(flow, forKey: "flow")
         }
-        dotGradient.isHidden = reduceMotion
-
-        let (c, s) = hero
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        emitter.emitterPosition = c
-        switch m {
-        case .overview:
-            emitter.emitterShape = .circle
-            emitter.emitterMode = .outline
-            emitter.emitterSize = CGSize(width: s * 1.5, height: s * 1.5)
-        case .processes:
-            emitter.emitterShape = .line
-            emitter.emitterMode = .outline
-            emitter.emitterSize = CGSize(width: s * 3.4, height: 0)
-        case .applications:
-            emitter.emitterShape = .rectangle
-            emitter.emitterMode = .outline
-            emitter.emitterSize = CGSize(width: s * 1.75, height: s * 1.75)
-        case .memory:
-            emitter.emitterShape = .rectangle
-            emitter.emitterMode = .volume
-            emitter.emitterSize = CGSize(width: s * 1.9, height: s * 0.9)
-        case .network:
-            emitter.emitterShape = .circle
-            emitter.emitterMode = .volume
-            emitter.emitterSize = CGSize(width: s * 1.7, height: s * 1.7)
-        }
-        if reduceMotion { emitter.birthRate = 0 }
-        CATransaction.commit()
-    }
-
-    private func recolor(animated: Bool) {
-        guard let m = module else { return }
-        let a0 = m.accent[0].cg, a1 = m.accent[1].cg
-        let lineColors: [CGColor] = [a0, NSColor.white.withAlphaComponent(0.75).cgColor, a1]
-        let dotColors: [CGColor] = [NSColor.white.cgColor, a0, a1]
-        for (g, colors) in [(lineGradient, lineColors), (dotGradient, dotColors)] {
-            if animated {
-                let fade = CABasicAnimation(keyPath: "colors")
-                fade.fromValue = g.presentation()?.colors ?? g.colors
-                fade.toValue = colors
-                fade.duration = 0.9
-                fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-                g.add(fade, forKey: "colors")
-            }
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            g.colors = colors
-            CATransaction.commit()
-        }
-        emitter.setValue(a0, forKeyPath: "emitterCells.mote.color")
-        emitter.setValue(NSColor.white.cgColor, forKeyPath: "emitterCells.spark.color")
-    }
-
-    // MARK: Particles
-
-    private func configureEmitter() {
-        let mote = CAEmitterCell()
-        mote.name = "mote"
-        mote.contents = Self.softDot
-        mote.birthRate = 9
-        mote.lifetime = 9
-        mote.lifetimeRange = 4
-        mote.velocity = 9
-        mote.velocityRange = 8
-        mote.yAcceleration = -2
-        mote.emissionRange = .pi * 2
-        mote.scale = 0.16
-        mote.scaleRange = 0.1
-        mote.scaleSpeed = -0.01
-        mote.alphaRange = 0.4
-        mote.alphaSpeed = -0.08
-        mote.color = NSColor.white.cgColor
-
-        let spark = CAEmitterCell()
-        spark.name = "spark"
-        spark.contents = Self.softDot
-        spark.birthRate = 4
-        spark.lifetime = 5
-        spark.lifetimeRange = 2
-        spark.velocity = 16
-        spark.velocityRange = 10
-        spark.emissionRange = .pi * 2
-        spark.scale = 0.06
-        spark.scaleRange = 0.03
-        spark.alphaSpeed = -0.16
-        spark.color = NSColor.white.cgColor
-
-        emitter.emitterCells = [mote, spark]
-        emitter.renderMode = .additive
-        emitter.birthRate = reduceMotion ? 0 : 1
-    }
-
-    private static let softDot: CGImage? = {
-        let size = 64
-        guard let ctx = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
-                                  space: CGColorSpaceCreateDeviceRGB(),
-                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        let colors = [NSColor.white.cgColor, NSColor.white.withAlphaComponent(0.35).cgColor, NSColor.white.withAlphaComponent(0).cgColor] as CFArray
-        guard let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 0.3, 1]) else { return nil }
-        let c = CGPoint(x: size / 2, y: size / 2)
-        ctx.drawRadialGradient(g, startCenter: c, startRadius: 0, endCenter: c, endRadius: CGFloat(size) / 2, options: [])
-        return ctx.makeImage()
-    }()
-}
-
-// MARK: - Ring gauge arc
-
-struct RingLayer: NSViewRepresentable {
-    let value: Double
-    let colors: [Color]
-    let lineWidth: CGFloat
-
-    func makeNSView(context: Context) -> RingView { RingView() }
-    func updateNSView(_ view: RingView, context: Context) {
-        view.configure(colors: colors.map(\.cg), lineWidth: lineWidth)
-        view.set(value)
-    }
-}
-
-final class RingView: NSView {
-    private let track = CAShapeLayer()
-    private let glow = CALayer()
-    private let gradient = CAGradientLayer()
-    private let arc = CAShapeLayer()
-    private var lineWidth: CGFloat = 16
-    private var value: CGFloat = -1
-    private var colors: [CGColor] = []
-
-    override var isFlipped: Bool { true }
-
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        wantsLayer = true
-        layer?.masksToBounds = false
-        track.fillColor = nil
-        track.strokeColor = NSColor.white.withAlphaComponent(0.07).cgColor
-        arc.fillColor = nil
-        arc.strokeColor = NSColor.white.cgColor
-        arc.lineCap = .round
-        arc.strokeEnd = 0
-        gradient.type = .conic
-        gradient.startPoint = CGPoint(x: 0.5, y: 0.5)
-        gradient.endPoint = CGPoint(x: 0.5, y: 0)
-        gradient.mask = arc
-        glow.addSublayer(gradient)
-        glow.shadowOpacity = 0.6
-        glow.shadowRadius = 12
-        glow.shadowOffset = .zero
-        layer?.addSublayer(track)
-        layer?.addSublayer(glow)
-    }
-
-    required init?(coder: NSCoder) { fatalError("not used") }
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    func configure(colors new: [CGColor], lineWidth lw: CGFloat) {
-        if new != colors {
-            colors = new
-            gradient.colors = new
-            glow.shadowColor = new.last
-        }
-        if lw != lineWidth {
-            lineWidth = lw
-            needsLayout = true
-        }
-    }
-
-    func set(_ v: Double) {
-        let nv = CGFloat(min(max(v, 0), 1))
-        guard abs(nv - value) > 0.0005 else { return }
-        let from = arc.presentation()?.strokeEnd ?? arc.strokeEnd
-        value = nv
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        arc.strokeEnd = max(nv, 0.004)
-        CATransaction.commit()
-        let anim = CABasicAnimation(keyPath: "strokeEnd")
-        anim.fromValue = from
-        anim.toValue = arc.strokeEnd
-        anim.duration = 0.8
-        anim.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.25, 1)
-        arc.add(anim, forKey: "end")
-    }
-
-    override func layout() {
-        super.layout()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        let b = bounds
-        let r = min(b.width, b.height) / 2 - lineWidth / 2
-        let c = CGPoint(x: b.midX, y: b.midY)
-        let p = CGMutablePath()
-        // Twelve o'clock, clockwise on screen.
-        p.addArc(center: c, radius: r, startAngle: -.pi / 2, endAngle: 3 * .pi / 2, clockwise: false)
-        for l in [track, arc] {
-            l.frame = b
-            l.path = p
-            l.lineWidth = lineWidth
-        }
-        glow.frame = b
-        gradient.frame = b
-        CATransaction.commit()
+        signals.isHidden = reduceMotion
     }
 }
 
 // MARK: - Live heartbeat dot
 
+/// Beats once per reading, so it only moves when new data arrives. Core Animation runs it
+/// in the render server, which keeps the window from redrawing.
 struct HeartbeatDot: NSViewRepresentable {
     let tick: Int
     let paused: Bool
@@ -479,8 +255,6 @@ final class HeartbeatView: NSView {
         wantsLayer = true
         layer?.masksToBounds = false
         dot.cornerRadius = 3.5
-        dot.shadowOffset = .zero
-        dot.shadowRadius = 4
         layer?.addSublayer(dot)
     }
 
@@ -497,18 +271,16 @@ final class HeartbeatView: NSView {
     }
 
     func update(tick: Int, paused: Bool) {
-        let green = NSColor(srgbRed: 0x4B / 255, green: 0xE3 / 255, blue: 0xA2 / 255, alpha: 1).cgColor
+        let green = NSColor(Theme.good).cgColor
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         dot.backgroundColor = paused ? NSColor.white.withAlphaComponent(0.4).cgColor : green
-        dot.shadowColor = green
-        dot.shadowOpacity = paused ? 0 : 0.9
         CATransaction.commit()
         guard tick != lastTick else { return }
         lastTick = tick
         guard !paused, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         let beat = CAKeyframeAnimation(keyPath: "transform.scale")
-        beat.values = [1, 1.8, 1]
+        beat.values = [1, 1.4, 1]
         beat.keyTimes = [0, 0.25, 1]
         beat.duration = 0.55
         beat.timingFunctions = [CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .easeInEaseOut)]

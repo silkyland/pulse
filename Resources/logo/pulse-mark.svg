@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Pulse</title>
+  <g id="Trace">
+    <path id="Trace-2" data-name="Trace" d="M325 700 L390 700 C407.121 700 421 686.121 421 669 L421 373 C421 345.938 442.938 324 470 324 L576 324 C643.931 324 699 379.069 699 447 C699 514.931 643.931 570 576 570" fill="none" stroke="#ededed" stroke-width="80" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="Pen">
+    <circle id="Pen-2" data-name="Pen" cx="576" cy="570" r="65" fill="#74b6e8"/>
+  </g>
+</svg>

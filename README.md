@@ -22,8 +22,12 @@ after changing `project.yml` or adding files, run `xcodegen generate`). Signing 
 
 The command-line route (`scripts/notarize.sh`) does the same thing without Xcode; see *Signing and sharing*.
 
+### Icon
+The source is `Resources/logo/*.svg`. After changing it, run `swift scripts/make-icon.swift Resources`, then
+`iconutil -c icns Resources/AppIcon.iconset -o Resources/AppIcon.icns`.
+
 ## Screens
-- **Overview** — one-sentence health verdict, CPU/memory rings, load history, network, per-core bars, busiest processes.
+- **Overview** — one-sentence health verdict, processor strip recorder, memory, network, per-core bars, busiest processes.
 - **Processes** — every process (incl. root), sortable, searchable (⌘F), right-click menu, details panel.
 - **Applications** — helpers rolled up into their app (Chrome = 22 processes → one card).
 - **Memory** — Activity-Monitor-equivalent breakdown, pressure explained in plain words, biggest consumers.
@@ -46,9 +50,8 @@ Shortcuts: ⌘1–⌘5 screens · ⌘F find · ⌘⌫ quit · ⌥⌘⌫ force qu
 Stopping a root-owned process asks macOS for your password (system dialog); Pulse never sees it.
 
 ## Performance
-All continuous motion (lines, particles, shape morph, rings, heartbeat) is Core Animation, which runs in
-the render server, not in Pulse. Measured on an M2 Pro: ~3% CPU on Overview, ~5.5% on Processes,
-~1% paused. Motion stops when the window is hidden and is off when *Reduce Motion* is on.
+All continuous motion (the background lines, the live dot) is Core Animation, which runs in the
+render server, not in Pulse. Motion stops when the window is hidden and is off when *Reduce Motion* is on.
 
 ## Signing and sharing
 `build-app.sh` signs with the first identity it finds, in this order: `SIGN_IDENTITY` (env), a

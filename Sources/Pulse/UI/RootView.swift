@@ -8,10 +8,11 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            ModuleBackground(module: state.module, ambient: true)
+            Theme.page
+            AmbientBackdrop(module: state.module).accessibilityHidden(true)
 
             HStack(spacing: 0) {
-                Sidebar().frame(width: 236)
+                Sidebar().frame(width: 240)
 
                 Group {
                     switch state.module {
@@ -23,7 +24,7 @@ struct RootView: View {
                     }
                 }
                 .id(state.module)
-                .transition(.opacity.combined(with: .offset(y: 6)))
+                .transition(.opacity.combined(with: .offset(y: 8)))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 if showInspector {
@@ -37,7 +38,8 @@ struct RootView: View {
         }
         .ignoresSafeArea()
         .preferredColorScheme(.dark)
-        .tint(state.module.accent[0])
+        .tint(Theme.ink)
+        .foregroundStyle(Theme.text)
         .onChange(of: wantsNetwork, initial: true) { _, on in monitor.wantsNetwork = on }
     }
 
@@ -49,20 +51,20 @@ struct Sidebar: View {
     @Environment(Monitor.self) private var monitor
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 11) {
-                AppLogo(size: 32)
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 8) {
+                AppLogo()
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(tr("Pulse")).font(Theme.rounded(18, .bold))
+                    Text(tr("Pulse")).font(.system(size: 16, weight: .medium))
                     Text(monitor.system.chip.isEmpty ? tr("Process Manager") : monitor.system.chip)
-                        .font(.system(size: 11))
+                        .font(.system(size: 12))
                         .foregroundStyle(Theme.text3)
                         .lineLimit(1)
                 }
             }
-            .padding(.top, 54)
+            .padding(.top, 52)
             .padding(.horizontal, 20)
-            .padding(.bottom, 26)
+            .padding(.bottom, 24)
 
             ForEach(Module.allCases) { m in
                 SidebarItem(module: m, selected: state.module == m, badge: badge(for: m)) {
@@ -72,13 +74,13 @@ struct Sidebar: View {
 
             Spacer()
 
-            LanguageSwitch().padding(.horizontal, 12).padding(.bottom, 10)
-            SidebarMeters().padding(.horizontal, 12).padding(.bottom, 16)
+            LanguageSwitch().padding(.horizontal, 12).padding(.bottom, 16)
+            SidebarMeters().padding(.horizontal, 20).padding(.bottom, 20)
         }
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(Color.black.opacity(0.22))
+        .background(Theme.sidebar)
         .overlay(alignment: .trailing) {
-            Rectangle().fill(Color.white.opacity(0.06)).frame(width: 1)
+            Rectangle().fill(Theme.hairline).frame(width: 1)
         }
     }
 
@@ -104,32 +106,23 @@ private struct SidebarItem: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(LinearGradient(colors: module.accent, startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .overlay {
-                        Image(systemName: module.symbol)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.white)
-                    }
-                    .frame(width: 28, height: 28)
-                    .shadow(color: module.accent[1].opacity(selected ? 0.7 : 0), radius: 8)
+                Image(systemName: module.symbol)
+                    .font(.system(size: 14))
+                    .foregroundStyle(selected ? Theme.text : Theme.text3)
+                    .frame(width: 20)
                 Text(module.title)
-                    .font(.system(size: 13.5, weight: selected ? .semibold : .medium))
-                    .foregroundStyle(selected ? .white : Theme.text2)
+                    .font(.system(size: 14, weight: selected ? .medium : .regular))
+                    .foregroundStyle(selected ? Theme.text : Theme.text2)
                 Spacer()
                 if let badge {
-                    Text(badge)
-                        .font(Theme.rounded(11, .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(Theme.text3)
-                        .contentTransition(.numericText())
+                    Text(badge).font(.system(size: 12)).monospacedDigit().foregroundStyle(Theme.text3)
                 }
             }
-            .padding(.vertical, 7)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 8)
+            .frame(height: 36)
             .background {
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(Color.white.opacity(selected ? 0.12 : (hover ? 0.05 : 0)))
+                RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
+                    .fill(selected ? Theme.raised : Theme.text.opacity(hover ? 0.04 : 0))
             }
             .contentShape(Rectangle())
         }
@@ -137,7 +130,7 @@ private struct SidebarItem: View {
         .focusEffectDisabled()
         .padding(.horizontal, 12)
         .onHover { hover = $0 }
-        .animation(.easeOut(duration: 0.15), value: hover)
+        .animation(Theme.ease, value: hover)
     }
 }
 
@@ -146,33 +139,31 @@ private struct SidebarMeters: View {
 
     var body: some View {
         let s = monitor.system
-        VStack(alignment: .leading, spacing: 13) {
-            meter("CPU", value: s.cpuTotal, text: Fmt.percent(s.cpuTotal * 100), colors: Module.overview.accent)
-            meter("Memory", value: s.memFraction, text: Fmt.bytes(s.memUsed), colors: Module.processes.accent)
+        VStack(alignment: .leading, spacing: 12) {
+            meter("CPU", value: s.cpuTotal, text: Fmt.percent(s.cpuTotal * 100), color: Theme.ink)
+            meter("Memory", value: s.memFraction, text: Fmt.bytes(s.memUsed), color: Theme.bar)
             HStack(spacing: 4) {
-                Image(systemName: "arrow.down").foregroundStyle(Color(hex: 0x45E3FF))
+                Image(systemName: "arrow.down").foregroundStyle(Theme.text3)
                 Text(Fmt.rate(s.netIn))
                 Spacer()
-                Image(systemName: "arrow.up").foregroundStyle(Color(hex: 0xFF6FD8))
+                Image(systemName: "arrow.up").foregroundStyle(Theme.text3)
                 Text(Fmt.rate(s.netOut))
             }
-            .font(.system(size: 10.5, weight: .medium))
+            .font(.system(size: 12))
             .monospacedDigit()
             .foregroundStyle(Theme.text2)
         }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(0.05)))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.07)))
     }
 
-    private func meter(_ label: String, value: Double, text: String, colors: [Color]) -> some View {
-        VStack(spacing: 6) {
+    private func meter(_ label: String, value: Double, text: String, color: Color) -> some View {
+        VStack(spacing: 8) {
             HStack {
-                Text(tr(label)).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.text2)
+                Text(tr(label)).foregroundStyle(Theme.text2)
                 Spacer()
-                Text(text).font(.system(size: 11, weight: .medium)).monospacedDigit()
+                Text(text).monospacedDigit()
             }
-            MiniBar(value: value, colors: colors, height: 5)
+            .font(.system(size: 12))
+            MiniBar(value: value, color: color)
         }
     }
 }
@@ -188,15 +179,14 @@ struct ToastOverlay: View {
             if let t = state.toast {
                 HStack(spacing: 10) {
                     Image(systemName: t.symbol)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: 14))
                         .foregroundStyle(color(t.tone))
                     Text(t.text).font(.system(size: 13, weight: .medium))
                 }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 11)
-                .background(Capsule().fill(Theme.panel.opacity(0.94)))
-                .overlay(Capsule().strokeBorder(Color.white.opacity(0.12)))
-                .shadow(color: .black.opacity(0.4), radius: 20, y: 8)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .surface(Theme.raised, radius: 10)
+                .shadow(color: .black.opacity(0.3), radius: 12, y: 4)
                 .padding(.bottom, 28)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
                 .id(t.id)
@@ -226,57 +216,38 @@ struct ConfirmOverlay: View {
                     .onTapGesture { dismiss() }
                     .transition(.opacity)
 
-                VStack(spacing: 16) {
-                    Circle()
-                        .fill(LinearGradient(colors: req.destructive
-                                             ? [Color(hex: 0xFF8A65), Color(hex: 0xE0245E)]
-                                             : state.module.accent,
-                                             startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .frame(width: 58, height: 58)
-                        .overlay {
-                            Image(systemName: req.symbol)
-                                .font(.system(size: 24, weight: .semibold))
-                                .foregroundStyle(.white)
-                        }
-                        .shadow(color: (req.destructive ? Color(hex: 0xE0245E) : state.module.accent[1]).opacity(0.6), radius: 16)
-
-                    Text(req.title)
-                        .font(Theme.rounded(19, .bold))
-                        .multilineTextAlignment(.center)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 12) {
+                        Image(systemName: req.symbol)
+                            .font(.system(size: 16))
+                            .foregroundStyle(req.destructive ? Theme.bad : Theme.text2)
+                        Text(req.title).font(.system(size: 16, weight: .medium))
+                    }
                     Text(req.message)
                         .font(.system(size: 13))
                         .foregroundStyle(Theme.text2)
-                        .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    HStack(spacing: 10) {
+                    HStack(spacing: 8) {
+                        Spacer()
                         Button(tr("Cancel")) { dismiss() }
-                            .buttonStyle(.pill(.secondary))
+                            .buttonStyle(.control(.secondary))
                             .keyboardShortcut(.cancelAction)
                         Button(req.confirmTitle) {
                             let action = req.action
                             dismiss()
                             action()
                         }
-                        .buttonStyle(.pill(req.destructive ? .destructiveFilled : .primary(state.module.accent)))
+                        .buttonStyle(.control(req.destructive ? .destructiveFilled : .primary))
                         .keyboardShortcut(.defaultAction)
                     }
-                    .padding(.top, 6)
+                    .padding(.top, 16)
                 }
-                .padding(.horizontal, 28)
-                .padding(.vertical, 26)
-                .frame(width: 400)
-                .background {
-                    RoundedRectangle(cornerRadius: 26, style: .continuous)
-                        .fill(Theme.panel.opacity(0.96))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                                .strokeBorder(LinearGradient(colors: [.white.opacity(0.22), .white.opacity(0.04)],
-                                                             startPoint: .top, endPoint: .bottom))
-                        }
-                }
-                .shadow(color: .black.opacity(0.55), radius: 40, y: 18)
-                .transition(.scale(scale: 0.92).combined(with: .opacity))
+                .padding(24)
+                .frame(width: 420)
+                .surface(radius: 16)
+                .shadow(color: .black.opacity(0.4), radius: 24, y: 8)
+                .transition(.opacity.combined(with: .offset(y: 8)))
                 .id(req.id)
             }
         }
@@ -287,37 +258,13 @@ struct ConfirmOverlay: View {
     }
 }
 
-/// Two-segment EN | ไทย switch. Text changes instantly because every label reads
-/// Localizer.shared.lang, which is observable.
+/// Text changes instantly because every label reads Localizer.shared.lang, which is observable.
 private struct LanguageSwitch: View {
     @Bindable private var loc = Localizer.shared
-    @Namespace private var ns
 
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(AppLanguage.allCases) { l in
-                let on = loc.lang == l
-                Button { loc.lang = l } label: {
-                    Text(l.label)
-                        .font(.system(size: 11, weight: on ? .bold : .medium))
-                        .foregroundStyle(on ? .white : Theme.text3)
-                        .frame(maxWidth: .infinity).frame(height: 22)
-                        .background {
-                            if on {
-                                Capsule().fill(.white.opacity(0.14))
-                                    .matchedGeometryEffect(id: "lang", in: ns)
-                            }
-                        }
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .focusEffectDisabled()
-            }
-        }
-        .padding(2)
-        .background(Capsule().fill(.black.opacity(0.25)))
-        .overlay(Capsule().strokeBorder(.white.opacity(0.07)))
-        .animation(.easeOut(duration: 0.2), value: loc.lang)
-        .help(tr("Language"))
+        Segmented(options: AppLanguage.allCases.map { .init(value: $0, title: $0.label) },
+                  selection: $loc.lang, stretch: true)
+            .help(tr("Language"))
     }
 }

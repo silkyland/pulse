@@ -1,5 +1,4 @@
 import SwiftUI
-import Charts
 
 struct Health {
     enum Level {
@@ -63,28 +62,28 @@ struct Health {
 
 struct OverviewView: View {
     @Environment(Monitor.self) private var monitor
+    private let side: CGFloat = 320
 
     var body: some View {
         let sys = monitor.system
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                HealthHeader(health: Health.evaluate(monitor))
+            VStack(alignment: .leading, spacing: 16) {
+                HealthHeader(health: Health.evaluate(monitor)).padding(.bottom, 8)
 
-                HStack(spacing: 20) {
-                    GaugesCard(sys: sys).frame(maxWidth: .infinity, maxHeight: .infinity)
-                    FactsCard(sys: sys).frame(width: 310).frame(maxHeight: .infinity)
+                HStack(spacing: 16) {
+                    ProcessorCard().frame(maxWidth: .infinity, maxHeight: .infinity)
+                    FactsCard(sys: sys).frame(width: side).frame(maxHeight: .infinity)
                 }
                 .fixedSize(horizontal: false, vertical: true)
 
-                HStack(spacing: 20) {
-                    CPUHistoryCard().frame(maxWidth: .infinity, maxHeight: .infinity)
-                    NetworkCard().frame(width: 310).frame(maxHeight: .infinity)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-
-                HStack(spacing: 20) {
+                HStack(alignment: .top, spacing: 16) {
                     TopConsumersCard().frame(maxWidth: .infinity, maxHeight: .infinity)
-                    CoresCard(sys: sys).frame(width: 310).frame(maxHeight: .infinity)
+                    VStack(spacing: 16) {
+                        MemoryCard(sys: sys)
+                        NetworkCard()
+                        CoresCard(sys: sys)
+                    }
+                    .frame(width: side)
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
@@ -101,73 +100,69 @@ private struct HealthHeader: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) {
-                    Image(systemName: health.level.symbol)
-                    Text(health.level.label.uppercased()).tracking(Theme.track(1))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(health.title).font(.system(size: 28, weight: .medium))
+                HStack(spacing: 8) {
+                    Image(systemName: health.level.symbol).foregroundStyle(health.level.color)
+                    Text(health.level.label).foregroundStyle(health.level.color)
+                    Text(health.detail).foregroundStyle(Theme.text2).monospacedDigit()
                 }
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(health.level.color)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(Capsule().fill(health.level.color.opacity(0.14)))
-
-                Text(health.title)
-                    .font(Theme.rounded(32, .bold))
-                    .contentTransition(.interpolate)
-                Text(health.detail)
-                    .font(.system(size: 14))
-                    .foregroundStyle(Theme.text2)
-                    .contentTransition(.numericText())
+                .font(.system(size: 13))
             }
-            .animation(.easeInOut(duration: 0.4), value: health.title)
-            Spacer()
+            Spacer(minLength: 16)
             LiveControl()
         }
     }
 }
 
-private struct GaugesCard: View {
+/// The one rich element on the screen: everything around it stays quiet.
+private struct ProcessorCard: View {
+    @Environment(Monitor.self) private var monitor
+
+    var body: some View {
+        let sys = monitor.system
+        VStack(alignment: .leading, spacing: 12) {
+            CardTitle(title: "Processor load", trailing: tr("{1} · all cores combined", windowLabel))
+            HStack(alignment: .firstTextBaseline, spacing: 20) {
+                Text(Fmt.percent(sys.cpuTotal * 100))
+                    .font(.system(size: 48, weight: .regular)).monospacedDigit().tracking(-1)
+                Spacer()
+                reading("User", sys.cpuUser)
+                reading("System", sys.cpuSystem, swatch: Theme.bar)
+            }
+            StripRecorder(total: zip(monitor.userHistory, monitor.systemHistory).map(+),
+                          system: monitor.systemHistory, tick: monitor.tick)
+                .frame(height: 232)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .card()
+    }
+
+    private var windowLabel: String {
+        let secs = Int(Double(Monitor.historyLength) * monitor.interval)
+        return secs >= 60 ? tr("Last {1} min", secs / 60) : tr("Last {1}s", secs)
+    }
+
+    private func reading(_ label: String, _ v: Double, swatch: Color? = nil) -> some View {
+        HStack(spacing: 8) {
+            if let swatch { Rectangle().fill(swatch).frame(width: 12, height: 2) }
+            Text(tr(label)).foregroundStyle(Theme.text2)
+            Text(Fmt.percent(v * 100)).monospacedDigit()
+        }
+        .font(.system(size: 13))
+    }
+}
+
+private struct MemoryCard: View {
     let sys: SystemSnapshot
 
     var body: some View {
-        HStack(spacing: 0) {
-            gauge(value: sys.cpuTotal,
-                  colors: [Color(hex: 0xFF6FD8), Color(hex: 0x8F5BFF), Color(hex: 0xFF6FD8)],
-                  label: "Processor",
-                  primary: Fmt.percent(sys.cpuTotal * 100),
-                  detail: tr("User {1} · System {2}", Fmt.percent(sys.cpuUser * 100), Fmt.percent(sys.cpuSystem * 100)))
-            Rectangle().fill(Color.white.opacity(0.08)).frame(width: 1, height: 170)
-            gauge(value: sys.memFraction,
-                  colors: [Color(hex: 0x45E3FF), Color(hex: 0x3B7BFF), Color(hex: 0x45E3FF)],
-                  label: "Memory",
-                  primary: Fmt.percent(sys.memFraction * 100),
-                  detail: tr("{1} of {2}", Fmt.bytes(sys.memUsed), Fmt.bytes(sys.memTotal)))
+        VStack(alignment: .leading, spacing: 12) {
+            CardTitle(title: "Memory", trailing: tr("{1} of {2}", Fmt.bytes(sys.memUsed), Fmt.bytes(sys.memTotal)))
+            Text(Fmt.percent(sys.memFraction * 100)).font(.system(size: 28)).monospacedDigit()
+            MemoryBar(sys: sys)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .card(padding: 26)
-    }
-
-    private func gauge(value: Double, colors: [Color], label: String, primary: String, detail: String) -> some View {
-        VStack(spacing: 16) {
-            RingGauge(value: value, colors: colors, lineWidth: 17) {
-                VStack(spacing: 2) {
-                    Text(primary)
-                        .font(Theme.rounded(36, .bold))
-                        .monospacedDigit()
-                    Text(tr(label).uppercased())
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .tracking(Theme.track(1.4))
-                        .foregroundStyle(Theme.text3)
-                }
-            }
-            .frame(width: 176, height: 176)
-            Text(detail)
-                .font(.system(size: 12.5))
-                .foregroundStyle(Theme.text2)
-                .monospacedDigit()
-        }
-        .frame(maxWidth: .infinity)
+        .card()
     }
 }
 
@@ -176,8 +171,7 @@ private struct FactsCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            CardTitle(title: "This Mac", symbol: "laptopcomputer")
-                .padding(.bottom, 10)
+            CardTitle(title: "This Mac").padding(.bottom, 8)
             fact("Chip", sys.chip.isEmpty ? "—" : sys.chip)
             fact("Cores", sys.pCores > 0
                  ? tr("{1} performance · {2} efficiency", sys.pCores, sys.eCores)
@@ -186,26 +180,25 @@ private struct FactsCard: View {
             fact("Load average", sys.load.map { String(format: "%.2f", $0) }.joined(separator: "  "))
             fact("Swap used", Fmt.bytes(sys.swapUsed))
             HStack {
-                Text(tr("Temperature")).font(.system(size: 12.5)).foregroundStyle(Theme.text2)
+                Text(tr("Temperature")).font(.system(size: 13)).foregroundStyle(Theme.text2)
                 Spacer()
-                Circle().fill(thermalColor).frame(width: 7, height: 7)
-                Text(thermalLabel).font(.system(size: 12.5, weight: .medium))
+                Circle().fill(thermalColor).frame(width: 8, height: 8)
+                Text(thermalLabel).font(.system(size: 13, weight: .medium))
             }
-            .padding(.vertical, 9)
-            Spacer(minLength: 0)
+            .frame(minHeight: 40, maxHeight: .infinity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .card(padding: 20)
+        .card()
     }
 
     private func fact(_ label: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(tr(label)).font(.system(size: 12.5)).foregroundStyle(Theme.text2)
+            Text(tr(label)).font(.system(size: 13)).foregroundStyle(Theme.text2)
             Spacer(minLength: 10)
-            Text(value).font(.system(size: 12.5, weight: .medium)).monospacedDigit().lineLimit(1)
+            Text(value).font(.system(size: 13, weight: .medium)).monospacedDigit().lineLimit(1)
         }
-        .padding(.vertical, 9)
-        .overlay(alignment: .bottom) { Rectangle().fill(Color.white.opacity(0.06)).frame(height: 1) }
+        .frame(minHeight: 40, maxHeight: .infinity)
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.hairline).frame(height: 1) }
     }
 
     private var thermalLabel: String {
@@ -227,98 +220,36 @@ private struct FactsCard: View {
     }
 }
 
-private struct CPUHistoryCard: View {
-    @Environment(Monitor.self) private var monitor
-
-    var body: some View {
-        let sys = monitor.system
-        let userGrad = LinearGradient(colors: [Color(hex: 0xFF6FD8).opacity(0.85), Color(hex: 0xFF6FD8).opacity(0.1)],
-                                      startPoint: .top, endPoint: .bottom)
-        let sysGrad = LinearGradient(colors: [Color(hex: 0x8F5BFF).opacity(0.95), Color(hex: 0x8F5BFF).opacity(0.2)],
-                                     startPoint: .top, endPoint: .bottom)
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                CardTitle(title: "Processor load", symbol: "waveform.path.ecg")
-                legend(Color(hex: 0xFF6FD8), "User", sys.cpuUser)
-                legend(Color(hex: 0x8F5BFF), "System", sys.cpuSystem)
-            }
-            Chart {
-                ForEach(monitor.cpuPoints) { p in
-                    AreaMark(x: .value("Time", p.id), y: .value("Load", p.system * 100))
-                        .foregroundStyle(by: .value("Kind", "System"))
-                        .interpolationMethod(.monotone)
-                    AreaMark(x: .value("Time", p.id), y: .value("Load", p.user * 100))
-                        .foregroundStyle(by: .value("Kind", "User"))
-                        .interpolationMethod(.monotone)
-                }
-            }
-            .chartForegroundStyleScale(["System": sysGrad, "User": userGrad])
-            .chartLegend(.hidden)
-            .chartXScale(domain: 0...(Monitor.historyLength - 1))
-            .chartXAxis(.hidden)
-            .chartYScale(domain: 0...100)
-            .chartYAxis {
-                AxisMarks(position: .trailing, values: [0, 50, 100]) { v in
-                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 4]))
-                        .foregroundStyle(Color.white.opacity(0.14))
-                    AxisValueLabel {
-                        if let n = v.as(Int.self) { Text("\(n)%").foregroundStyle(Theme.text3) }
-                    }
-                }
-            }
-            .frame(height: 150)
-            Text(tr("{1} · all cores combined", windowLabel))
-                .font(.system(size: 11))
-                .foregroundStyle(Theme.text3)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .card()
-    }
-
-    private var windowLabel: String {
-        let secs = Int(Double(Monitor.historyLength) * monitor.interval)
-        return secs >= 60 ? tr("Last {1} min", secs / 60) : tr("Last {1}s", secs)
-    }
-
-    private func legend(_ c: Color, _ label: String, _ v: Double) -> some View {
-        HStack(spacing: 5) {
-            Circle().fill(c).frame(width: 7, height: 7)
-            Text(tr(label)).foregroundStyle(Theme.text2)
-            Text(Fmt.percent(v * 100)).monospacedDigit()
-        }
-        .font(.system(size: 11.5, weight: .medium))
-        .padding(.leading, 10)
-    }
-}
-
 private struct NetworkCard: View {
     @Environment(Monitor.self) private var monitor
 
     var body: some View {
         let s = monitor.system
         let peak = max((monitor.netInHistory + monitor.netOutHistory).max() ?? 0, 50_000)
-        VStack(alignment: .leading, spacing: 16) {
-            CardTitle(title: "Network", symbol: "arrow.up.arrow.down", trailing: "Wi-Fi & Ethernet")
-            row("Download", symbol: "arrow.down", rate: s.netIn, history: monitor.netInHistory, peak: peak,
-                colors: [Color(hex: 0x45E3FF), Color(hex: 0x3B7BFF)])
-            row("Upload", symbol: "arrow.up", rate: s.netOut, history: monitor.netOutHistory, peak: peak,
-                colors: [Color(hex: 0xFF6FD8), Color(hex: 0x8F5BFF)])
-            Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: 12) {
+            CardTitle(title: "Network", trailing: "Wi-Fi & Ethernet")
+            HStack(spacing: 16) {
+                rate("Download", s.netIn, Theme.ink)
+                rate("Upload", s.netOut, Theme.bar)
+            }
+            ZStack {
+                Sparkline(values: monitor.netOutHistory, maxValue: peak, color: Theme.bar, filled: false)
+                Sparkline(values: monitor.netInHistory, maxValue: peak)
+            }
+            .frame(height: 32)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .card()
     }
 
-    private func row(_ label: String, symbol: String, rate: Double, history: [Double], peak: Double, colors: [Color]) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Image(systemName: symbol).font(.system(size: 11, weight: .bold)).foregroundStyle(colors[0])
-                Text(tr(label)).font(.system(size: 12.5)).foregroundStyle(Theme.text2)
-                Spacer()
-                Text(Fmt.rate(rate)).font(Theme.rounded(17, .semibold)).monospacedDigit()
+    private func rate(_ label: String, _ v: Double, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Rectangle().fill(color).frame(width: 12, height: 2)
+                Text(tr(label)).font(.system(size: 12)).foregroundStyle(Theme.text2)
             }
-            Sparkline(values: history, maxValue: peak, colors: colors).frame(height: 40)
+            Text(Fmt.rate(v)).font(.system(size: 20)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -328,25 +259,22 @@ private struct TopConsumersCard: View {
 
     var body: some View {
         @Bindable var state = state
-        let top = monitor.top(by: state.topMetric, limit: 6)
+        let top = monitor.top(by: state.topMetric, limit: 9)
         let maxMem = Double(top.first?.memory ?? 1)
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                CardTitle(title: "Busiest right now", symbol: "flame.fill")
-                Picker("", selection: $state.topMetric) {
-                    ForEach(TopMetric.allCases) { Text(tr($0.rawValue)).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 150)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 16) {
+                CardTitle(title: "Busiest right now")
+                Segmented(options: TopMetric.allCases.map { .init(value: $0, title: tr($0.rawValue)) },
+                          selection: $state.topMetric)
             }
-            VStack(spacing: 2) {
+            VStack(spacing: 0) {
                 ForEach(top) { p in
                     TopRow(p: p,
                            value: state.topMetric == .cpu ? Fmt.percent(p.cpu) : Fmt.bytes(p.memory),
                            fraction: state.topMetric == .cpu ? p.cpu / 100 : Double(p.memory) / max(maxMem, 1))
                 }
             }
+            .padding(.horizontal, -8)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .card()
@@ -362,24 +290,24 @@ private struct TopRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            ProcessIcon(p, size: 30)
+            ProcessIcon(p, size: 28)
             VStack(alignment: .leading, spacing: 1) {
-                Text(p.name).font(.system(size: 13.5, weight: .medium)).lineLimit(1)
-                Text(p.isRegularApp ? tr("App") : p.user).font(.system(size: 11)).foregroundStyle(Theme.text3)
+                Text(p.name).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                Text(p.isRegularApp ? tr("App") : p.user).font(.system(size: 12)).foregroundStyle(Theme.text3)
             }
             Spacer(minLength: 10)
-            MiniBar(value: fraction, colors: Theme.load(fraction), width: 90, height: 5)
+            MiniBar(value: fraction, color: Theme.load(fraction), width: 120)
             Text(value)
-                .font(.system(size: 12.5, weight: .semibold))
+                .font(.system(size: 13, weight: .medium))
                 .monospacedDigit()
                 .frame(width: 70, alignment: .trailing)
             Button(tr("Quit")) { state.quit(p, force: false) }
-                .buttonStyle(.pill(.secondary, compact: true))
-                .opacity(hover ? 1 : 0.55)
+                .buttonStyle(.control(.secondary, compact: true))
+                .opacity(hover ? 1 : 0.75)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(hover ? 0.06 : 0)))
+        .padding(.horizontal, 8)
+        .frame(height: 48)
+        .background(RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous).fill(Theme.text.opacity(hover ? 0.04 : 0)))
         .contentShape(Rectangle())
         .onHover { hover = $0 }
         .onTapGesture { state.reveal(pid: p.pid) }
@@ -391,26 +319,27 @@ private struct CoresCard: View {
     let sys: SystemSnapshot
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            CardTitle(title: "Cores", symbol: "cpu", trailing: tr("{1} cores", sys.cores.count))
-            HStack(alignment: .bottom, spacing: sys.cores.count > 16 ? 3 : 5) {
-                ForEach(Array(sys.cores.enumerated()), id: \.offset) { _, v in
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .fill(LinearGradient(colors: Theme.load(v).reversed(), startPoint: .bottom, endPoint: .top))
-                        .offset(y: 150 * (1 - max(v, 0.03)))
-                        .background(Color.white.opacity(0.05))
-                        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-                        .frame(maxWidth: .infinity)
+        VStack(alignment: .leading, spacing: 12) {
+            CardTitle(title: "Cores", trailing: tr("{1} cores", sys.cores.count))
+            GeometryReader { g in
+                HStack(alignment: .bottom, spacing: 4) {
+                    ForEach(Array(sys.cores.enumerated()), id: \.offset) { _, v in
+                        Rectangle()
+                            .fill(Theme.track)
+                            .overlay(alignment: .bottom) {
+                                Rectangle().fill(Theme.load(v)).frame(height: g.size.height * min(max(v, 0.03), 1))
+                            }
+                            .clipShape(RoundedRectangle(cornerRadius: 2))
+                    }
                 }
             }
-            .frame(height: 150)
+            .frame(minHeight: 56)
             Text(tr("Each bar is one core. Short bursts are normal; bars pinned at the top mean something is busy."))
-                .font(.system(size: 11))
+                .font(.system(size: 12))
                 .foregroundStyle(Theme.text3)
                 .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxHeight: .infinity, alignment: .top)
         .card()
     }
 }

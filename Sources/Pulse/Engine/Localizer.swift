@@ -179,7 +179,7 @@ enum Thai {
         "Quit App": "ปิดแอป",
         "Reveal": "แสดงไฟล์",
         "This app has quit": "แอปนี้ปิดไปแล้ว",
-        "WHAT IT'S RUNNING": "โปรเซสที่กำลังทำงาน",
+        "What it's running": "โปรเซสที่กำลังทำงาน",
 
         // Memory
         "{1} used of {2} · {3} cached": "ใช้ไป {1} จาก {2} · แคช {3}",
@@ -214,7 +214,6 @@ enum Thai {
         "Process · {1}": "โปรเซส · {1}",
 
         // Menu bar
-        "BUSIEST": "ใช้งานหนักสุด",
         "Open Pulse": "เปิด Pulse",
         "Quit Pulse": "ออกจาก Pulse",
 
@@ -239,7 +238,6 @@ enum Thai {
         "Down": "รับ",
         "Up": "ส่ง",
         "Total": "รวม",
-        "NETWORK": "เครือข่าย",
         "No open connections right now.": "ตอนนี้ไม่มีการเชื่อมต่อ",
         "+ {1} more": "+ อีก {1} รายการ",
         "Waiting for connections on port {1}": "รอรับการเชื่อมต่อที่พอร์ต {1}",

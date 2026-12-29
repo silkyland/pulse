@@ -1,12 +1,6 @@
 import SwiftUI
 import AppKit
 
-struct CPUPoint: Identifiable {
-    let id: Int
-    let user: Double
-    let system: Double
-}
-
 /// The live store. Samples on a background task, publishes on the main actor.
 @MainActor @Observable
 final class Monitor {
@@ -39,10 +33,6 @@ final class Monitor {
     @ObservationIgnored private let netSampler = NetworkSampler()
     @ObservationIgnored private var loopTask: Task<Void, Never>?
     @ObservationIgnored private var sampling = false
-
-    var cpuPoints: [CPUPoint] {
-        zip(userHistory, systemHistory).enumerated().map { CPUPoint(id: $0.offset, user: $0.element.0, system: $0.element.1) }
-    }
 
     func start() {
         guard loopTask == nil else { return }

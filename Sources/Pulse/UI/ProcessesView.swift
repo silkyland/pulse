@@ -9,7 +9,6 @@ struct ProcessesView: View {
     var body: some View {
         @Bindable var state = state
         let rows = visibleRows()
-        let accent = Module.processes.accent
         let selectedPID: Int32? = { if case .process(let pid) = state.inspector { return pid }; return nil }()
 
         VStack(alignment: .leading, spacing: 16) {
@@ -17,43 +16,39 @@ struct ProcessesView: View {
                 SearchField(text: $state.search, prompt: "Name, PID or bundle", focus: $searchFocused)
             }
 
-            HStack(spacing: 8) {
-                ForEach(ProcFilter.allCases) { f in
-                    Chip(title: f.rawValue, count: count(f), selected: state.filter == f, accent: accent) {
-                        state.filter = f
-                    }
-                }
-                Spacer()
-            }
+            Segmented(options: ProcFilter.allCases.map { .init(value: $0, title: tr($0.rawValue), count: count($0)) },
+                      selection: $state.filter)
 
-            VStack(spacing: 0) {
-                ColumnHeader()
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 11)
-                Rectangle().fill(Theme.hairline).frame(height: 1)
+            Group {
                 if rows.isEmpty {
                     emptyState.frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ScrollView {
-                        LazyVStack(spacing: 1) {
-                            ForEach(rows) { p in
-                                ProcessRow(p: p, selected: selectedPID == p.pid, accent: accent)
+                        // The header scrolls in the same container as the rows, so its columns
+                        // stay aligned even when a permanent scroll bar takes some width.
+                        LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
+                            Section {
+                                ForEach(rows) { p in
+                                    ProcessRow(p: p, selected: selectedPID == p.pid)
+                                }
+                                .padding(.horizontal, 8)
+                            } header: {
+                                ColumnHeader()
+                                    .padding(.horizontal, 20)
+                                    .frame(height: 40)
+                                    .background(Theme.card)
+                                    .overlay(alignment: .bottom) { Rectangle().fill(Theme.hairline).frame(height: 1) }
+                                    .padding(.bottom, 4)
                             }
                         }
-                        .padding(8)
+                        .padding(.bottom, 8)
                     }
-                    .scrollIndicators(.automatic)
                 }
             }
-            .background {
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(.ultraThinMaterial)
-                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.black.opacity(0.22)))
-            }
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.white.opacity(0.08)))
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .glass(liquid: false)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
         }
-        .padding(.horizontal, 28)
+        .padding(.horizontal, 32)
         .padding(.top, 40)
         .padding(.bottom, 24)
         .onChange(of: state.searchFocusRequest) { focusSearch() }
@@ -69,7 +64,7 @@ struct ProcessesView: View {
         VStack(spacing: 10) {
             Image(systemName: "magnifyingglass").font(.system(size: 30, weight: .light)).foregroundStyle(Theme.text3)
             Text(monitor.tick == 0 ? tr("Reading processes…") : tr("Nothing matches “{1}”", state.search))
-                .font(Theme.rounded(15, .semibold))
+                .font(.system(size: 15, weight: .medium))
             if monitor.tick > 0 {
                 Text(tr("Try a shorter name, or switch the filter to All.")).font(.system(size: 12)).foregroundStyle(Theme.text3)
             }
@@ -177,13 +172,11 @@ private struct SortHeader: View {
                 Text(tr(title))
                 if active {
                     Image(systemName: state.ascending ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 8, weight: .heavy))
+                        .font(.system(size: 8, weight: .medium))
                 }
             }
-            .font(.system(size: 10.5, weight: .bold))
-            .tracking(Theme.track(0.7))
-            .textCase(.uppercase)
-            .foregroundStyle(active ? Color.white : Theme.text3)
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(active ? Theme.text : Theme.text3)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -195,7 +188,6 @@ private struct SortHeader: View {
 private struct ProcessRow: View {
     let p: ProcInfo
     let selected: Bool
-    let accent: [Color]
     @Environment(AppState.self) private var state
     @State private var hover = false
 
@@ -213,9 +205,9 @@ private struct ProcessRow: View {
                 if hover {
                     Button { state.quit(p, force: false) } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 9, weight: .heavy))
+                            .font(.system(size: 9, weight: .medium))
                             .frame(width: 20, height: 20)
-                            .background(Circle().fill(Color.white.opacity(0.14)))
+                            .background(RoundedRectangle(cornerRadius: 4).fill(Theme.raised))
                     }
                     .buttonStyle(.plain)
                     .help(tr("Quit {1}", p.name))
@@ -238,7 +230,7 @@ private struct ProcessRow: View {
                     .font(.system(size: 12, weight: p.cpu >= 50 ? .semibold : .regular))
                     .monospacedDigit()
                     .frame(width: 46, alignment: .trailing)
-                MiniBar(value: p.cpu / 100, colors: Theme.load(p.cpu / 100), width: 62, height: 4)
+                MiniBar(value: p.cpu / 100, color: Theme.load(p.cpu / 100), width: 64)
             }
             .frame(width: Col.cpu, alignment: .leading)
             Text(Fmt.bytes(p.memory))
@@ -253,17 +245,10 @@ private struct ProcessRow: View {
                 .frame(width: Col.threads, alignment: .trailing)
         }
         .padding(.horizontal, 12)
-        .frame(height: 38)
+        .frame(height: 36)
         .background {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(selected
-                      ? AnyShapeStyle(LinearGradient(colors: accent.map { $0.opacity(0.3) }, startPoint: .leading, endPoint: .trailing))
-                      : AnyShapeStyle(Color.white.opacity(hover ? 0.05 : 0)))
-        }
-        .overlay {
-            if selected {
-                RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(accent[0].opacity(0.35))
-            }
+            RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
+                .fill(selected ? Theme.raised : Theme.text.opacity(hover ? 0.04 : 0))
         }
         .contentShape(Rectangle())
         .onHover { hover = $0 }
@@ -273,8 +258,7 @@ private struct ProcessRow: View {
 
     private var memoryColor: Color {
         switch p.memory {
-        case (1 << 30)...: .white
-        case (300 << 20)...: Color.white.opacity(0.85)
+        case (300 << 20)...: Theme.text
         default: Theme.text2
         }
     }

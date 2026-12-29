@@ -3,47 +3,55 @@ import AppKit
 
 // MARK: Surfaces
 
-struct CardBackground: ViewModifier {
-    var padding: CGFloat = 20
-    func body(content: Content) -> some View {
-        content
-            .padding(padding)
-            .background {
-                // Frosted glass: the moving lines behind a card blur instead of crossing the text.
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(.ultraThinMaterial)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.white.opacity(0.035))
-                    }
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 22, style: .continuous)
-                            .strokeBorder(LinearGradient(colors: [.white.opacity(0.16), .white.opacity(0.03)],
-                                                         startPoint: .top, endPoint: .bottom), lineWidth: 1)
-                    }
-                    .shadow(color: .black.opacity(0.18), radius: 18, y: 8)
-            }
+extension View {
+    func surface(_ fill: Color = Theme.card, radius: CGFloat = Theme.cardRadius) -> some View {
+        background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(fill))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Theme.hairline))
+    }
+
+    func card(padding: CGFloat = 20) -> some View { self.padding(padding).glass() }
+
+    /// Liquid Glass on macOS 26, a plain translucent surface before that. Pass `liquid: false`
+    /// for long scrolling content with an opaque pinned header, which has to match its body.
+    func glass(radius: CGFloat = Theme.cardRadius, liquid: Bool = true) -> some View {
+        modifier(GlassSurface(radius: radius, liquid: liquid))
     }
 }
 
-extension View {
-    func card(padding: CGFloat = 20) -> some View { modifier(CardBackground(padding: padding)) }
+/// Drawn behind the content, so switching material never resets the content's state.
+private struct GlassSurface: ViewModifier {
+    let radius: CGFloat
+    let liquid: Bool
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    // macOS turns glass light grey in inactive windows, which breaks a dark-only design.
+    @Environment(\.appearsActive) private var active
+
+    func body(content: Content) -> some View {
+        content.background {
+            if #available(macOS 26, *), liquid, active, !opaque {
+                // `.clear` keeps the thin background lines visible; `.regular` frosts them away.
+                // The tint holds text contrast.
+                Color.clear.glassEffect(.clear.tint(Theme.card.opacity(Theme.glassOpacity)),
+                                        in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            } else {
+                Color.clear.surface(Theme.card.opacity(opaque ? 1 : Theme.glassOpacity), radius: radius)
+            }
+        }
+    }
 }
 
 struct CardTitle: View {
     let title: String
-    var symbol: String?
     var trailing: String?
     var body: some View {
         HStack(spacing: 8) {
-            if let symbol {
-                Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.text2)
-            }
-            Text(tr(title)).font(Theme.rounded(14.5, .semibold))
+            Text(tr(title)).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.text2)
             Spacer(minLength: 8)
             if let trailing {
                 Text(tr(trailing)).font(.system(size: 12)).foregroundStyle(Theme.text3).monospacedDigit()
             }
         }
+        .frame(height: 20)
     }
 }
 
@@ -53,14 +61,14 @@ struct ScreenHeader<Trailing: View>: View {
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
-        HStack(alignment: .center, spacing: 14) {
+        HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(tr(title)).font(Theme.rounded(28, .bold))
+                Text(tr(title)).font(.system(size: 28, weight: .medium))
                 Text(subtitle)
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.text2)
                     .lineLimit(1)
-                    .contentTransition(.numericText())
+                    .monospacedDigit()
             }
             Spacer(minLength: 16)
             trailing
@@ -86,18 +94,18 @@ struct LiveControl: View {
             Button {
                 monitor.isPaused.toggle()
             } label: {
-                HStack(spacing: 7) {
+                HStack(spacing: 8) {
                     HeartbeatDot(tick: monitor.tick, paused: monitor.isPaused)
                         .frame(width: 7, height: 7)
                     Text(monitor.isPaused ? tr("Paused") : tr("Live"))
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.system(size: 12, weight: .medium))
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help(monitor.isPaused ? tr("Resume live updates (⇧⌘P)") : tr("Freeze the numbers (⇧⌘P)"))
 
-            Rectangle().fill(Color.white.opacity(0.14)).frame(width: 1, height: 14)
+            Rectangle().fill(Theme.hairline).frame(width: 1, height: 16)
 
             Menu {
                 Picker(tr("Update every"), selection: $monitor.interval) {
@@ -114,28 +122,13 @@ struct LiveControl: View {
             .fixedSize()
             .help(tr("How often Pulse takes a reading"))
         }
-        .padding(.horizontal, 13)
-        .frame(height: 30)
-        .background(Capsule().fill(Color.white.opacity(0.08)))
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.1)))
+        .padding(.horizontal, 12)
+        .frame(height: 32)
+        .glass(radius: Theme.controlRadius)
     }
 }
 
-// MARK: Gauges & charts
-
-struct RingGauge<Center: View>: View {
-    let value: Double
-    let colors: [Color]
-    var lineWidth: CGFloat = 16
-    @ViewBuilder var center: Center
-
-    var body: some View {
-        ZStack {
-            RingLayer(value: value, colors: colors, lineWidth: lineWidth)
-            center
-        }
-    }
-}
+// MARK: Charts
 
 struct SparkShape: Shape {
     var values: [Double]
@@ -169,28 +162,134 @@ struct SparkShape: Shape {
 struct Sparkline: View {
     let values: [Double]
     let maxValue: Double
-    let colors: [Color]
+    var color: Color = Theme.ink
+    var filled = true
 
     var body: some View {
         ZStack {
-            SparkShape(values: values, maxValue: maxValue, closed: true)
-                .fill(LinearGradient(colors: [(colors.last ?? .white).opacity(0.38), .clear],
-                                     startPoint: .top, endPoint: .bottom))
+            if filled {
+                SparkShape(values: values, maxValue: maxValue, closed: true).fill(color.opacity(0.12))
+            }
             SparkShape(values: values, maxValue: maxValue, closed: false)
-                .stroke(LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing),
-                        style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                .shadow(color: (colors.last ?? .white).opacity(0.5), radius: 4)
+                .stroke(color, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
         }
+    }
+}
+
+/// The strip chart. The grid is the paper: it feeds left together with the trace, one step
+/// per reading, and the pen rests at the right edge on the newest value.
+struct StripRecorder: View {
+    /// Fractions of 1, oldest first.
+    let total: [Double]
+    let system: [Double]
+    /// Readings taken so far. Drives the paper feed and hides history that never happened.
+    let tick: Int
+
+    private static let gutter: CGFloat = 52
+    private static let inset: CGFloat = 8
+    private static let minor = 5, major = 15
+
+    var body: some View {
+        Canvas { ctx, size in
+            let n = total.count
+            guard n > 1, system.count == n else { return }
+            let w = size.width - Self.gutter, top = Self.inset, h = size.height - 2 * Self.inset
+            func x(_ i: Int) -> CGFloat { w * CGFloat(i) / CGFloat(n - 1) }
+            func y(_ v: Double) -> CGFloat { top + h * (1 - CGFloat(min(max(v, 0), 1))) }
+
+            var fine = Path(), bold = Path()
+            for step in 0...10 {
+                let ly = y(Double(step) / 10)
+                let line = Path { $0.move(to: CGPoint(x: 0, y: ly)); $0.addLine(to: CGPoint(x: w, y: ly)) }
+                if step % 5 == 0 { bold.addPath(line) } else { fine.addPath(line) }
+            }
+            for i in 0..<n {
+                let reading = tick + i - (n - 1) + Self.major * n
+                guard reading % Self.minor == 0 else { continue }
+                let line = Path { $0.move(to: CGPoint(x: x(i), y: top)); $0.addLine(to: CGPoint(x: x(i), y: top + h)) }
+                if reading % Self.major == 0 { bold.addPath(line) } else { fine.addPath(line) }
+            }
+            ctx.stroke(fine, with: .color(Theme.text.opacity(0.045)), lineWidth: 1)
+            ctx.stroke(bold, with: .color(Theme.text.opacity(0.11)), lineWidth: 1)
+
+            for v in [0.0, 0.5, 1.0] {
+                ctx.draw(Text(verbatim: "\(Int(v * 100))%").font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.text3),
+                         at: CGPoint(x: size.width, y: y(v)), anchor: .trailing)
+            }
+
+            // The very first reading has nothing to compare with and is always 0.
+            let first = min(max(0, n - tick + 1), n - 1)
+            func trace(_ values: [Double]) -> Path {
+                Path { p in
+                    for i in first..<n {
+                        let pt = CGPoint(x: x(i), y: y(values[i]))
+                        if i == first { p.move(to: pt) } else { p.addLine(to: pt) }
+                    }
+                }
+            }
+            var area = trace(total)
+            area.addLine(to: CGPoint(x: x(n - 1), y: y(0)))
+            area.addLine(to: CGPoint(x: x(first), y: y(0)))
+            area.closeSubpath()
+            ctx.fill(area, with: .color(Theme.ink.opacity(0.1)))
+            ctx.stroke(trace(system), with: .color(Theme.bar), style: StrokeStyle(lineWidth: 1.25, lineJoin: .round))
+            ctx.stroke(trace(total), with: .color(Theme.ink), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+
+            let pen = CGPoint(x: x(n - 1), y: y(total[n - 1]))
+            ctx.fill(Path(ellipseIn: CGRect(x: pen.x - 7, y: pen.y - 7, width: 14, height: 14)), with: .color(Theme.card))
+            ctx.fill(Path(ellipseIn: CGRect(x: pen.x - 4, y: pen.y - 4, width: 8, height: 8)), with: .color(Theme.ink))
+        }
+        .accessibilityElement()
+        .accessibilityLabel(tr("Processor load"))
+        .accessibilityValue(Fmt.percent((total.last ?? 0) * 100))
+    }
+}
+
+struct MemorySegment: Identifiable {
+    let id: String
+    let bytes: UInt64
+    let color: Color
+    let explain: String
+
+    static func all(_ s: SystemSnapshot) -> [MemorySegment] {
+        [
+            .init(id: "App Memory", bytes: s.memApp, color: Theme.ink, explain: "In use by your apps right now"),
+            .init(id: "Wired", bytes: s.memWired, color: Color(hex: 0xC9C9CE), explain: "Reserved by macOS — can't be freed"),
+            .init(id: "Compressed", bytes: s.memCompressed, color: Color(hex: 0x8B8B92), explain: "Squeezed to make room for more"),
+            .init(id: "Cached Files", bytes: s.memCached, color: Color(hex: 0x55555B), explain: "Recent files, handed back instantly when needed"),
+            .init(id: "Free", bytes: s.memFree, color: Color(hex: 0x2E2E32), explain: "Not in use"),
+        ]
+    }
+}
+
+struct MemoryBar: View {
+    let sys: SystemSnapshot
+    var height: CGFloat = 8
+    var radius: CGFloat = 4
+
+    var body: some View {
+        let segments = MemorySegment.all(sys)
+        let total = max(Double(segments.reduce(0) { $0 + $1.bytes }), 1)
+        GeometryReader { g in
+            let room = g.size.width - 2 * CGFloat(segments.count - 1)
+            HStack(spacing: 2) {
+                ForEach(segments) { s in
+                    Rectangle().fill(s.color).frame(width: max(room * Double(s.bytes) / total, 0))
+                }
+            }
+        }
+        .frame(height: height)
+        .background(Theme.track)
+        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        .accessibilityHidden(true)
     }
 }
 
 struct MiniBar: View {
     let value: Double
-    let colors: [Color]
+    var color: Color = Theme.bar
     var width: CGFloat? = nil
-    var height: CGFloat = 5
-    /// Off by default: a list of animating bars keeps SwiftUI redrawing the window.
-    var animated = false
+    var height: CGFloat = 4
 
     var body: some View {
         if let width {
@@ -200,124 +299,96 @@ struct MiniBar: View {
         }
     }
 
-    /// The fill slides inside a clipped track (offset, not width): animating it never
-    /// triggers a layout pass, so a value change costs almost nothing to draw.
     private func bar(_ w: CGFloat) -> some View {
         let v = min(max(value, 0), 1)
-        return Capsule()
-            .fill(LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing))
+        return Rectangle()
+            .fill(Theme.track)
+            .overlay(alignment: .leading) { Rectangle().fill(color).frame(width: w * v) }
             .frame(width: w, height: height)
-            .offset(x: -w * (1 - v))
-            .animation(animated ? Theme.tick : nil, value: v)
-            .frame(width: w, height: height, alignment: .leading)
-            .background(Capsule().fill(Color.white.opacity(0.08)))
-            .clipShape(Capsule())
+            .clipShape(RoundedRectangle(cornerRadius: height / 2))
     }
 }
 
 // MARK: Controls
 
-struct PillButtonStyle: ButtonStyle {
-    enum Kind { case primary([Color]), secondary, destructive, destructiveFilled }
+struct ControlButtonStyle: ButtonStyle {
+    enum Kind { case primary, secondary, destructive, destructiveFilled }
     var kind: Kind
     var compact = false
 
     func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: compact ? 6 : Theme.controlRadius, style: .continuous)
         configuration.label
-            .font(.system(size: compact ? 12 : 13, weight: .semibold))
-            .padding(.horizontal, compact ? 12 : 18)
-            .frame(height: compact ? 26 : 36)
+            .font(.system(size: compact ? 12 : 13, weight: .medium))
+            .padding(.horizontal, compact ? 12 : 16)
+            .frame(height: compact ? 24 : 36)
             .foregroundStyle(foreground)
-            .background { background }
-            .overlay { Capsule().strokeBorder(stroke, lineWidth: 1) }
-            .shadow(color: shadow, radius: 10, y: 4)
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .brightness(configuration.isPressed ? -0.06 : 0)
-            .animation(.spring(response: 0.2, dampingFraction: 0.7), value: configuration.isPressed)
-            .contentShape(Capsule())
+            .background(shape.fill(fill))
+            .overlay(shape.strokeBorder(kind == .primary || kind == .destructiveFilled ? .clear : Theme.hairline))
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .animation(Theme.ease, value: configuration.isPressed)
+            .contentShape(shape)
     }
 
     private var foreground: Color {
         switch kind {
-        case .destructive: Color(hex: 0xFF8A9A)
-        default: .white
+        case .primary: Theme.page
+        case .secondary: Theme.text
+        case .destructive: Theme.bad
+        case .destructiveFilled: .white
         }
     }
 
-    @ViewBuilder private var background: some View {
+    private var fill: Color {
         switch kind {
-        case .primary(let colors):
-            Capsule().fill(LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing))
-        case .secondary:
-            Capsule().fill(Color.white.opacity(0.1))
-        case .destructive:
-            Capsule().fill(Color(hex: 0xFF4D6D).opacity(0.14))
-        case .destructiveFilled:
-            Capsule().fill(LinearGradient(colors: [Color(hex: 0xFF7A6B), Color(hex: 0xE0245E)],
-                                          startPoint: .leading, endPoint: .trailing))
-        }
-    }
-
-    private var stroke: Color {
-        switch kind {
-        case .primary, .destructiveFilled: .white.opacity(0.22)
-        case .secondary: .white.opacity(0.12)
-        case .destructive: Color(hex: 0xFF4D6D).opacity(0.35)
-        }
-    }
-
-    private var shadow: Color {
-        switch kind {
-        case .primary(let colors): (colors.last ?? .clear).opacity(0.45)
-        case .destructiveFilled: Color(hex: 0xE0245E).opacity(0.45)
-        default: .clear
+        case .primary: Theme.text
+        case .secondary, .destructive: Theme.raised
+        case .destructiveFilled: Theme.badFill
         }
     }
 }
 
-extension ButtonStyle where Self == PillButtonStyle {
-    static func pill(_ kind: PillButtonStyle.Kind, compact: Bool = false) -> PillButtonStyle {
-        PillButtonStyle(kind: kind, compact: compact)
+extension ButtonStyle where Self == ControlButtonStyle {
+    static func control(_ kind: ControlButtonStyle.Kind, compact: Bool = false) -> ControlButtonStyle {
+        ControlButtonStyle(kind: kind, compact: compact)
     }
 }
 
-struct Chip: View {
-    let title: String
-    var count: Int?
-    let selected: Bool
-    let accent: [Color]
-    let action: () -> Void
+/// One choice out of a few: filters, sort orders, the language.
+struct Segmented<Value: Hashable>: View {
+    struct Option { let value: Value; let title: String; var count: Int? }
+    let options: [Option]
+    @Binding var selection: Value
+    var stretch = false
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Text(tr(title))
-                if let count {
-                    Text("\(count)")
-                        .font(Theme.rounded(11, .semibold))
-                        .monospacedDigit()
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 1)
-                        .background(Capsule().fill(Color.white.opacity(selected ? 0.25 : 0.08)))
+        HStack(spacing: 2) {
+            ForEach(options, id: \.value) { o in
+                let on = selection == o.value
+                Button { selection = o.value } label: {
+                    HStack(spacing: 6) {
+                        Text(o.title).foregroundStyle(on ? Theme.text : Theme.text2)
+                        if let count = o.count {
+                            Text(verbatim: "\(count)").monospacedDigit().foregroundStyle(Theme.text3)
+                        }
+                    }
+                    .font(.system(size: 12, weight: .medium))
+                    .lineLimit(1)
+                    .padding(.horizontal, 12)
+                    .frame(maxWidth: stretch ? .infinity : nil)
+                    .frame(height: 24)
+                    .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(on ? Theme.raised : .clear))
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
-            .font(.system(size: 12.5, weight: .medium))
-            .padding(.horizontal, 12)
-            .frame(height: 28)
-            .foregroundStyle(selected ? Color.white : Theme.text2)
-            .background {
-                if selected {
-                    Capsule().fill(LinearGradient(colors: accent.map { $0.opacity(0.6) },
-                                                  startPoint: .leading, endPoint: .trailing))
-                } else {
-                    Capsule().fill(Color.white.opacity(0.06))
-                }
-            }
-            .overlay(Capsule().strokeBorder(Color.white.opacity(selected ? 0.24 : 0.08)))
-            .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
-        .animation(.easeOut(duration: 0.18), value: selected)
+        .padding(3)
+        .surface(radius: Theme.controlRadius)
+        .fixedSize(horizontal: !stretch, vertical: true)
+        .animation(Theme.ease, value: selection)
     }
 }
 
@@ -329,7 +400,7 @@ struct SearchField: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: 12))
                 .foregroundStyle(Theme.text3)
             TextField(tr(prompt), text: $text)
                 .textFieldStyle(.plain)
@@ -346,23 +417,25 @@ struct SearchField: View {
         }
         .padding(.horizontal, 12)
         .frame(width: 260, height: 32)
-        .background(Capsule().fill(Color.white.opacity(0.08)))
-        .overlay(Capsule().strokeBorder(Color.white.opacity(focus.wrappedValue ? 0.3 : 0.1)))
+        .glass(radius: Theme.controlRadius)
+        .overlay {
+            if focus.wrappedValue {
+                RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous).strokeBorder(Theme.ink)
+            }
+        }
     }
 }
 
 struct Badge: View {
     let text: String
-    var color: Color = .white
+    var color: Color = Theme.text2
     var body: some View {
         Text(tr(text))
-            .font(.system(size: 10, weight: .bold))
-            .tracking(Theme.track(0.4))
-            .textCase(.uppercase)
-            .foregroundStyle(color.opacity(0.9))
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3)
-            .background(Capsule().fill(color.opacity(0.12)))
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(color)
+            .padding(.horizontal, 6)
+            .frame(height: 20)
+            .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Theme.raised))
     }
 }
 
@@ -371,15 +444,14 @@ struct Notice: View {
     let text: String
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.warn)
-                .padding(.top, 1)
+            Image(systemName: symbol).font(.system(size: 12)).foregroundStyle(Theme.warn)
+                .padding(.top, 2)
             Text(text).font(.system(size: 12)).foregroundStyle(Theme.text2)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(14)
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.warn.opacity(0.08)))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.warn.opacity(0.2)))
+        .surface()
     }
 }
 
@@ -400,71 +472,48 @@ final class IconStore {
 }
 
 enum Glyph {
-    static let palette: [(UInt32, UInt32)] = [
-        (0x8E9BFF, 0x5B5BD6), (0x6FD3FF, 0x2F7BD9), (0x7BE0B8, 0x1F9E8A), (0xFFB86B, 0xE0663A),
-        (0xFF8FB1, 0xC2417A), (0xC59BFF, 0x7A4FD6), (0x9AA5B8, 0x566074), (0xF5D46B, 0xC9931F),
-    ]
-
     static func symbol(for p: ProcInfo) -> String {
-        if p.pid == 0 { return "cpu.fill" }
+        if p.pid == 0 { return "cpu" }
         if let path = p.path,
            path.hasPrefix("/bin/") || path.hasPrefix("/usr/bin/") || path.hasPrefix("/opt/homebrew/")
             || path.hasPrefix("/usr/local/") || path.contains("/node_modules/") {
-            return "terminal.fill"
+            return "terminal"
         }
         let n = p.name.lowercased()
         if n.hasSuffix("d") || n.contains("agent") || n.contains("daemon") || n.contains("service") || n.contains("helper") {
-            return "gearshape.2.fill"
+            return "gearshape"
         }
-        return "cube.fill"
-    }
-
-    static func colors(for seed: String) -> [Color] {
-        var h: UInt64 = 5381
-        for b in seed.utf8 { h = (h &* 33) &+ UInt64(b) }
-        let pair = palette[Int(h % UInt64(palette.count))]
-        return [Color(hex: pair.0), Color(hex: pair.1)]
+        return "cube"
     }
 }
 
+/// Stand-in for processes without an app icon. Neutral, so real app icons carry the colour.
 struct GlyphIcon: View {
-    let seed: String
     let symbol: String
     let size: CGFloat
 
     var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
-            .fill(LinearGradient(colors: Glyph.colors(for: seed), startPoint: .topLeading, endPoint: .bottomTrailing))
-            .overlay {
-                Image(systemName: symbol)
-                    .font(.system(size: size * 0.46, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.94))
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.2), lineWidth: 0.5)
-            }
+        RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
+            .fill(Theme.raised)
+            .overlay { Image(systemName: symbol).font(.system(size: size * 0.46)).foregroundStyle(Theme.text2) }
             .frame(width: size, height: size)
     }
 }
 
 struct ProcessIcon: View {
-    let seed: String
     let appPath: String?
     let symbol: String
     var size: CGFloat
 
     init(_ p: ProcInfo, size: CGFloat = 26) {
-        seed = p.name
         appPath = p.appPath
         symbol = Glyph.symbol(for: p)
         self.size = size
     }
 
     init(group: AppGroup, size: CGFloat = 26) {
-        seed = group.name
         appPath = group.id
-        symbol = "app.fill"
+        symbol = "app"
         self.size = size
     }
 
@@ -476,30 +525,64 @@ struct ProcessIcon: View {
                 .aspectRatio(contentMode: .fit)
                 .frame(width: size, height: size)
         } else {
-            GlyphIcon(seed: seed, symbol: symbol, size: size * 0.86)
+            GlyphIcon(symbol: symbol, size: size * 0.86)
                 .frame(width: size, height: size)
         }
     }
 }
 
+/// The logo's geometry, in the coordinates of Resources/logo/pulse-mark.svg: a P drawn as one
+/// recorder trace, with the pen resting where the line ends.
+enum PulseMark {
+    static let bounds = CGRect(x: 285, y: 284, width: 454, height: 456)
+    static let lineWidth: CGFloat = 80
+    static let pen = CGRect(x: 511, y: 505, width: 130, height: 130)
+
+    static let trace: CGPath = {
+        let p = CGMutablePath()
+        p.move(to: CGPoint(x: 325, y: 700))
+        p.addArc(tangent1End: CGPoint(x: 421, y: 700), tangent2End: CGPoint(x: 421, y: 324), radius: 31)
+        p.addArc(tangent1End: CGPoint(x: 421, y: 324), tangent2End: CGPoint(x: 576, y: 324), radius: 49)
+        p.addLine(to: CGPoint(x: 576, y: 324))
+        p.addArc(center: CGPoint(x: 576, y: 447), radius: 123, startAngle: -.pi / 2, endAngle: .pi / 2, clockwise: false)
+        return p
+    }()
+
+    /// One-colour version for the menu bar. A gap around the pen keeps it readable without colour.
+    @MainActor static let menuBarImage: NSImage = {
+        let side: CGFloat = 15
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: true) { _ in
+            guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
+            ctx.scaleBy(x: side / bounds.height, y: side / bounds.height)
+            ctx.translateBy(x: -bounds.minX, y: -bounds.minY)
+            ctx.addPath(trace)
+            ctx.setLineWidth(lineWidth)
+            ctx.setLineCap(.round)
+            ctx.strokePath()
+            ctx.setBlendMode(.clear)
+            ctx.fillEllipse(in: pen.insetBy(dx: -28, dy: -28))
+            ctx.setBlendMode(.normal)
+            ctx.fillEllipse(in: pen)
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }()
+}
+
 struct AppLogo: View {
-    var size: CGFloat = 30
+    var size: CGFloat = 24
     var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
-            .fill(LinearGradient(colors: [Color(hex: 0xFF6FD8), Color(hex: 0x8F5BFF), Color(hex: 0x3B7BFF)],
-                                 startPoint: .topLeading, endPoint: .bottomTrailing))
-            .overlay {
-                Image(systemName: "waveform.path.ecg")
-                    .font(.system(size: size * 0.5, weight: .bold))
-                    .foregroundStyle(.white)
-                    .shadow(color: .white.opacity(0.6), radius: 3)
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.3), lineWidth: 0.5)
-            }
-            .frame(width: size, height: size)
-            .shadow(color: Color(hex: 0x8F5BFF).opacity(0.6), radius: 10, y: 3)
+        Canvas { ctx, canvas in
+            let b = PulseMark.bounds
+            ctx.scaleBy(x: canvas.height / b.height, y: canvas.height / b.height)
+            ctx.translateBy(x: -b.minX, y: -b.minY)
+            ctx.stroke(Path(PulseMark.trace), with: .color(Theme.text),
+                       style: StrokeStyle(lineWidth: PulseMark.lineWidth, lineCap: .round, lineJoin: .round))
+            ctx.fill(Path(ellipseIn: PulseMark.pen), with: .color(Theme.ink))
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
 }
 
@@ -511,21 +594,21 @@ struct InfoRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(tr(label)).font(.system(size: 12.5)).foregroundStyle(Theme.text2)
+            Text(tr(label)).font(.system(size: 13)).foregroundStyle(Theme.text2)
             Spacer(minLength: 12)
             if let action {
                 Button(action: action) {
                     HStack(spacing: 4) {
                         Text(value)
-                        Image(systemName: "arrow.up.right").font(.system(size: 9, weight: .bold))
+                        Image(systemName: "arrow.up.right").font(.system(size: 9, weight: .medium))
                     }
-                    .font(.system(size: 12.5, weight: .medium))
-                    .foregroundStyle(tint ?? .white)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(tint ?? Theme.text)
                 }
                 .buttonStyle(.plain)
             } else {
                 Text(value)
-                    .font(.system(size: 12.5, weight: .medium))
+                    .font(.system(size: 13, weight: .medium))
                     .monospacedDigit()
                     .multilineTextAlignment(.trailing)
                     .lineLimit(2)
@@ -533,10 +616,10 @@ struct InfoRow: View {
                     .textSelection(.enabled)
             }
         }
-        .padding(.vertical, 9)
-        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .padding(.horizontal, 12)
         .overlay(alignment: .bottom) {
-            Rectangle().fill(Color.white.opacity(0.06)).frame(height: 1).padding(.leading, 14)
+            Rectangle().fill(Theme.hairline).frame(height: 1)
         }
     }
 }

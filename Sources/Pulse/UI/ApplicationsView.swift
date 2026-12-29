@@ -14,21 +14,14 @@ struct ApplicationsView: View {
             ScreenHeader(title: "Applications",
                          subtitle: tr("{1} apps · helper processes are counted with the app they belong to", groups.count))
 
-            HStack(spacing: 8) {
-                ForEach(AppFilter.allCases) { f in
-                    Chip(title: f.rawValue, count: monitor.groups.filter { matches($0, f) }.count,
-                         selected: state.appFilter == f, accent: Module.applications.accent) {
-                        state.appFilter = f
-                    }
-                }
+            HStack(spacing: 12) {
+                Segmented(options: AppFilter.allCases.map { f in
+                    .init(value: f, title: tr(f.rawValue), count: monitor.groups.filter { matches($0, f) }.count)
+                }, selection: $state.appFilter)
                 Spacer()
                 Text(tr("Sort by")).font(.system(size: 12)).foregroundStyle(Theme.text3)
-                Picker("", selection: $state.appSort) {
-                    ForEach(AppSort.allCases) { Text(tr($0.rawValue)).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 200)
+                Segmented(options: AppSort.allCases.map { .init(value: $0, title: tr($0.rawValue)) },
+                          selection: $state.appSort)
             }
 
             ScrollView {
@@ -42,7 +35,7 @@ struct ApplicationsView: View {
             }
             .scrollIndicators(.hidden)
         }
-        .padding(.horizontal, 28)
+        .padding(.horizontal, 32)
         .padding(.top, 40)
     }
 
@@ -72,45 +65,41 @@ private struct AppCard: View {
     @State private var hover = false
 
     var body: some View {
-        let accent = Module.applications.accent
-        VStack(alignment: .leading, spacing: 13) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
-                ProcessIcon(group: group, size: 54)
-                    .shadow(color: .black.opacity(0.35), radius: 8, y: 4)
+                ProcessIcon(group: group, size: 40)
                 Spacer()
                 if !group.isRegular { Badge(text: "Background") }
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(group.name).font(Theme.rounded(15.5, .semibold)).lineLimit(1)
+                Text(group.name).font(.system(size: 15, weight: .medium)).lineLimit(1)
                 Text(group.count == 1 ? tr("1 process") : tr("{1} processes", group.count))
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.text3)
             }
-            HStack(spacing: 18) {
+            HStack(spacing: 24) {
                 stat("CPU", Fmt.percent(group.cpu))
                 stat("Memory", Fmt.bytes(group.memory))
             }
-            MiniBar(value: Double(group.memory) / Double(max(maxMemory, 1)), colors: accent, height: 5)
+            MiniBar(value: Double(group.memory) / Double(max(maxMemory, 1)))
             HStack(spacing: 8) {
                 Button(group.isRegular ? tr("Quit") : tr("Stop")) { state.quitGroup(group, force: false) }
-                    .buttonStyle(.pill(.secondary, compact: true))
+                    .buttonStyle(.control(.secondary, compact: true))
                 if hover {
                     Button(tr("Force Quit")) { state.quitGroup(group, force: true) }
-                        .buttonStyle(.pill(.destructive, compact: true))
-                        .transition(.opacity.combined(with: .move(edge: .leading)))
+                        .buttonStyle(.control(.destructive, compact: true))
+                        .transition(.opacity)
                 }
                 Spacer()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .card(padding: 18)
+        .card(padding: 20)
         .overlay {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(LinearGradient(colors: accent, startPoint: .topLeading, endPoint: .bottomTrailing),
-                              lineWidth: selected ? 1.5 : 0)
+            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+                .strokeBorder(selected ? Theme.ink : Theme.text.opacity(hover ? 0.1 : 0))
         }
-        .scaleEffect(hover ? 1.015 : 1)
-        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: hover)
+        .animation(Theme.ease, value: hover)
         .contentShape(Rectangle())
         .onHover { hover = $0 }
         .onTapGesture { state.selectGroup(group.id) }
@@ -124,8 +113,8 @@ private struct AppCard: View {
 
     private func stat(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(tr(label).uppercased()).font(.system(size: 9.5, weight: .bold)).tracking(Theme.track(0.8)).foregroundStyle(Theme.text3)
-            Text(value).font(Theme.rounded(14, .semibold)).monospacedDigit()
+            Text(tr(label)).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.text3)
+            Text(value).font(.system(size: 14, weight: .medium)).monospacedDigit()
         }
     }
 }

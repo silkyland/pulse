@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="linear-gradient-1" x1="512" y1="100" x2="512" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#27272a"/>
+      <stop offset="1" stop-color="#19191b"/>
+    </linearGradient>
+  </defs>
+  <title>Pulse</title>
+  <g id="Tile">
+    <path id="Tile-2" data-name="Tile" d="M285 100 L739 100 C841.173 100 924 182.827 924 285 L924 739 C924 841.173 841.173 924 739 924 L285 924 C182.827 924 100 841.173 100 739 L100 285 C100 182.827 182.827 100 285 100 Z" fill="url(#linear-gradient-1)"/>
+  </g>
+  <g id="Trace">
+    <path id="Trace-2" data-name="Trace" d="M325 700 L390 700 C407.121 700 421 686.121 421 669 L421 373 C421 345.938 442.938 324 470 324 L576 324 C643.931 324 699 379.069 699 447 C699 514.931 643.931 570 576 570" fill="none" stroke="#ededed" stroke-width="80" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="Pen">
+    <circle id="Pen-2" data-name="Pen" cx="576" cy="570" r="65" fill="#74b6e8"/>
+  </g>
+</svg>
