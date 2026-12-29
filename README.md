@@ -111,4 +111,4 @@ an Apple Development certificate, otherwise ad-hoc.
 
 ---
 
-© 2026 Bundit Nuntates · [Devded.com](https://devded.com)
+[MIT License](LICENSE) · © 2026 Bundit Nuntates · [Devded.com](https://devded.com)
