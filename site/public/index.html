@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pulse, a process manager for Mac</title>
+<meta name="description" content="See what is using your Mac's processor, memory and network, and quit it. Free, in English and Thai.">
+<link rel="canonical" href="https://pulse.devded.com/">
+<link rel="alternate" hreflang="en" href="https://pulse.devded.com/">
+<link rel="alternate" hreflang="th" href="https://pulse.devded.com/th/">
+<meta property="og:title" content="Pulse, a process manager for Mac">
+<meta property="og:description" content="See what is using your Mac's processor, memory and network, and quit it. Free, in English and Thai.">
+<meta property="og:url" content="https://pulse.devded.com/">
+<meta property="og:image" content="https://pulse.devded.com/share.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#141415">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar wrap">
+  <a class="brand" href="/"><img src="/favicon.svg" alt="" width="32" height="32">Pulse</a>
+  <nav>
+    <a href="https://github.com/silkyland/pulse">GitHub</a>
+    <a href="/th/" lang="th" hreflang="th">ไทย</a>
+  </nav>
+</header>
+<main id="main">
+  <section class="hero wrap">
+    <h1>A process manager for Mac that explains itself</h1>
+    <div class="intro">
+      <p class="lead">Pulse shows what is using your processor, memory and network, says whether that is a problem, and lets you quit it.</p>
+      <a class="btn primary" href="https://github.com/silkyland/pulse/releases/latest/download/Pulse.zip">Download for Mac</a>
+      <p class="facts">Free. macOS 15 or later, Apple silicon. Notarized by Apple.</p>
+    </div>
+    <img class="shot" src="/img/overview.webp" width="2000" height="1357" alt="Pulse Overview: processor load as a strip chart, memory, network and the busiest processes" fetchpriority="high">
+  </section>
+  <section class="row wrap">
+    <div class="text"><h2>Chrome is one app here, all its processes included</h2><p>Browsers and chat apps run dozens of helper processes. Pulse adds them up under the app they belong to, so you can see which app to close. Every single process is still there in its own list, with search on ⌘F.</p></div>
+    <img class="shot" src="/img/applications.webp" width="2000" height="1357" alt="Applications screen with one card per app, showing total processor and memory use" loading="lazy">
+  </section>
+  <section class="row wrap">
+    <div class="text"><h2>Memory, with the jargon translated</h2><p>Wired, compressed and cached memory each get a one-line explanation. The pressure reading tells you if your Mac is short of memory, because a high “used” number on its own is normal.</p></div>
+    <img class="shot" src="/img/memory.webp" width="2000" height="1357" alt="Memory screen with a stacked bar and a plain description of each kind of memory" loading="lazy">
+  </section>
+  <section class="row wrap">
+    <div class="text"><h2>Which app is using the network</h2><p>Live download and upload for each app, and the connections it has open. Pulse collects this only while you are looking at it.</p></div>
+    <img class="shot" src="/img/network.webp" width="2000" height="1357" alt="Network screen listing apps with their connections, download and upload speed" loading="lazy">
+  </section>
+  <section class="row wrap">
+    <div class="text"><h2>Quitting tells you what you will lose</h2><p>Force quitting asks first and names the consequence. Processes that keep macOS running carry their own warning. For anything owned by the system, macOS asks for your password; Pulse never sees it.</p></div>
+    <img class="shot framed" src="/img/confirm.webp" width="1000" height="500" alt="Dialog: Force quit DemoProcess? It closes instantly, with no chance to save." loading="lazy">
+  </section>
+  <section class="notes wrap">
+    <h2>Before you install</h2>
+    <dl><div><dt>Your data stays on your Mac</dt><dd>Pulse has no account and no analytics, and makes no internet connections of its own.</dd></div><div><dt>It lives in the menu bar</dt><dd>Processor load stays visible after you close the window. Click it for the five busiest processes.</dd></div><div><dt>It is not on the App Store</dt><dd>Apple's sandbox does not let an app read other processes, so Pulse is a direct download. Unzip it and move it to Applications.</dd></div><div><dt>English and Thai</dt><dd>Switch at the bottom of the sidebar. The whole app changes at once.</dd></div></dl>
+  </section>
+</main>
+<footer>
+  <div class="wrap support">
+    <div><h2>Pulse is free. Beer is welcome.</h2><p>Pulse is made by one developer, Bundit Nuntates. If it saved you a restart, you can pay for a round.</p></div>
+    <div class="pay">
+      <a class="btn primary" href="https://buymeacoffee.com/silkyland">Buy me a beer</a>
+      <a class="btn" href="https://paypal.me/nuntates">Send with PayPal</a>
+    </div>
+  </div>
+  <div class="wrap legal">
+    <span>© 2026 Bundit Nuntates, <a href="https://devded.com">Devded.com</a></span>
+    <span><a href="https://github.com/silkyland/pulse">Source on GitHub</a> <a href="https://github.com/silkyland/pulse/issues">Report a problem</a></span>
+  </div>
+</footer>
+</body>
+</html>

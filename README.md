@@ -1,43 +1,69 @@
-# Pulse — a process manager for macOS
+<p align="center"><img src="Resources/logo/pulse-icon.svg" width="120" alt=""></p>
+<h1 align="center">Pulse</h1>
+<p align="center">A free process manager for Mac that explains itself. In English and Thai.</p>
 
-Native SwiftUI + Core Animation. macOS 15+, Apple Silicon. English and ไทย (Thai).
+<p align="center">
+  <a href="https://github.com/silkyland/pulse/releases/latest/download/Pulse.zip"><b>Download for Mac</b></a> ·
+  <a href="https://pulse.devded.com">Website</a> ·
+  <a href="https://buymeacoffee.com/silkyland">Buy me a beer</a> ·
+  <a href="https://paypal.me/nuntates">PayPal</a>
+</p>
 
-Bundle ID `com.devded.pulse` · © 2026 Bundit Nuntates · [Devded.com](https://devded.com)
+![Pulse Overview: processor load, memory, network and the busiest processes](screenshots/1-overview.png)
 
-```bash
-./scripts/build-app.sh      # → build/Pulse.app
-open build/Pulse.app
-```
+Pulse shows what is using your processor, memory and network, says whether that is a problem, and lets you quit it.
 
-### Xcode
-Open `Pulse.xcodeproj` (generated from `project.yml` by [XcodeGen](https://github.com/yonaskolb/XcodeGen);
-after changing `project.yml` or adding files, run `xcodegen generate`). Signing is automatic with team
-`NAL3DNSG7G`, hardened runtime on, App Sandbox off (Pulse must read other processes).
+## Install
 
-**Share with other Macs (Developer ID + notarization) from Xcode:**
-1. Product ▸ Archive (destination: My Mac).
-2. Organizer ▸ **Distribute App** ▸ **Direct Distribution** ▸ Distribute. Xcode creates the Developer ID
-   certificate if it is missing, uploads to Apple's notary service, waits and staples the ticket.
-3. Export ▸ you get a `Pulse.app` that opens on any Mac without a Gatekeeper warning.
+1. Download [Pulse.zip](https://github.com/silkyland/pulse/releases/latest/download/Pulse.zip) and unzip it.
+2. Move `Pulse.app` to your Applications folder and open it.
 
-The command-line route (`scripts/notarize.sh`) does the same thing without Xcode; see *Signing and sharing*.
+Needs macOS 15 or later on Apple silicon. The app is signed with a Developer ID and notarized by Apple.
+It has no account and no analytics, and makes no internet connections of its own.
 
-### Icon
-The source is `Resources/logo/*.svg`. After changing it, run `swift scripts/make-icon.swift Resources`, then
-`iconutil -c icns Resources/AppIcon.iconset -o Resources/AppIcon.icns`.
+## What it does
 
-## Screens
-- **Overview** — one-sentence health verdict, processor strip recorder, memory, network, per-core bars, busiest processes.
-- **Processes** — every process (incl. root), sortable, searchable (⌘F), right-click menu, details panel.
-- **Applications** — helpers rolled up into their app (Chrome = 22 processes → one card).
-- **Memory** — Activity-Monitor-equivalent breakdown, pressure explained in plain words, biggest consumers.
-- **Network** — live throughput, per-app traffic and every connection (remote, service, state, RTT).
-- Menu-bar extra with CPU % and the busiest processes.
+| Screen | |
+|---|---|
+| **Overview** | One sentence on how your Mac is doing, a processor chart, memory, network, each core and the busiest processes. |
+| **Processes** | Every process, including the system's. Sort, search with ⌘F, right-click for actions, click for details. |
+| **Applications** | Helper processes counted under the app they belong to, so Chrome is one card. |
+| **Memory** | The same breakdown as Activity Monitor, with each term explained, and the biggest users. |
+| **Network** | Live speed, traffic per app and every open connection. |
+| **Menu bar** | Processor load at a glance, and the five busiest processes. |
 
-Language: the EN | ไทย switch at the bottom of the sidebar, or View ▸ Language. It switches live;
-the first launch follows the Mac's preferred language.
+<table>
+  <tr>
+    <td><img src="screenshots/3-applications.png" alt="Applications screen"></td>
+    <td><img src="screenshots/4-memory.png" alt="Memory screen"></td>
+  </tr>
+  <tr>
+    <td><img src="screenshots/2-processes.png" alt="Processes screen"></td>
+    <td><img src="screenshots/5-network.png" alt="Network screen"></td>
+  </tr>
+</table>
 
-Shortcuts: ⌘1–⌘5 screens · ⌘F find · ⌘⌫ quit · ⌥⌘⌫ force quit · ⇧⌘P pause · Esc close details.
+**Shortcuts:** ⌘1–⌘5 screens · ⌘F find · ⌘⌫ quit · ⌥⌘⌫ force quit · ⇧⌘P pause updates · Esc close details
+
+**Language:** the first launch follows your Mac. Switch with EN | ไทย at the bottom of the sidebar, or View ▸ Language.
+
+## ภาษาไทย
+
+Pulse บอกว่าอะไรกำลังใช้ CPU หน่วยความจำ และเน็ตของ Mac บอกด้วยว่าน่าห่วงไหม แล้วสั่งปิดได้จากตรงนั้น ใช้ฟรี
+
+1. ดาวน์โหลด [Pulse.zip](https://github.com/silkyland/pulse/releases/latest/download/Pulse.zip) แล้วแตกไฟล์
+2. ย้าย `Pulse.app` ไปไว้ใน Applications แล้วเปิดใช้งาน
+
+ต้องใช้ macOS 15 ขึ้นไป และเครื่องที่ใช้ชิป Apple รายละเอียดเพิ่มเติมอยู่ที่ [pulse.devded.com/th](https://pulse.devded.com/th/)
+
+## Support Pulse
+
+Pulse is free. If it saved you a restart, you can buy me a beer.
+
+- [Buy me a beer](https://buymeacoffee.com/silkyland)
+- [PayPal](https://paypal.me/nuntates)
+
+Found a problem? [Open an issue](https://github.com/silkyland/pulse/issues).
 
 ## How it reads data (no admin rights)
 | Data | Source | Note |
@@ -53,20 +79,36 @@ Stopping a root-owned process asks macOS for your password (system dialog); Puls
 All continuous motion (the background lines, the live dot) is Core Animation, which runs in the
 render server, not in Pulse. Motion stops when the window is hidden and is off when *Reduce Motion* is on.
 
-## Signing and sharing
-`build-app.sh` signs with the first identity it finds, in this order: `SIGN_IDENTITY` (env), a
-**Developer ID Application** certificate, an **Apple Development** certificate, otherwise ad-hoc.
-It always uses the hardened runtime plus `scripts/Pulse.entitlements`, so the same build can be notarized.
-
-- **Apple Development** (current): runs on this Mac. On other Macs, Gatekeeper blocks it
-  ("cannot be opened because the developer cannot be verified").
-- **To share with other people**: create a *Developer ID Application* certificate (Xcode ▸ Settings ▸
-  Accounts ▸ Manage Certificates ▸ +), store notary credentials once with
-  `xcrun notarytool store-credentials pulse-notary`, then:
+## Build it yourself
 
 ```bash
-./scripts/build-app.sh
-ditto -c -k --keepParent build/Pulse.app build/Pulse.zip
-xcrun notarytool submit build/Pulse.zip --keychain-profile pulse-notary --wait
-xcrun stapler staple build/Pulse.app
+./scripts/build-app.sh      # → build/Pulse.app
+open build/Pulse.app
 ```
+
+Or open `Pulse.xcodeproj`. It is generated from `project.yml` by [XcodeGen](https://github.com/yonaskolb/XcodeGen);
+run `xcodegen generate` after changing `project.yml` or adding files. The App Sandbox is off because Pulse must read
+other processes.
+
+`build-app.sh` signs with the first identity it finds: `SIGN_IDENTITY` (env), a Developer ID Application certificate,
+an Apple Development certificate, otherwise ad-hoc.
+
+**Icon.** The source is `Resources/logo/*.svg`. After changing it, run `swift scripts/make-icon.swift Resources`, then
+`iconutil -c icns Resources/AppIcon.iconset -o Resources/AppIcon.icns`.
+
+**Website.** The text is in `site/build.py`. Run `python3 site/build.py`, then `npx wrangler deploy` inside `site/`.
+
+## Release a new version
+
+1. Raise `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml` and the same two values in
+   `scripts/build-app.sh`, then run `xcodegen generate`.
+2. Notarize, either way:
+   - **Xcode:** Product ▸ Archive, then Distribute App ▸ Direct Distribution, then Export.
+   - **Command line:** `./scripts/notarize.sh`. It needs notary credentials saved once with
+     `xcrun notarytool store-credentials pulse-notary`.
+3. Zip the app as `Pulse.zip` (the download links expect that name) and attach it to a GitHub release:
+   `ditto -c -k --keepParent Pulse.app Pulse.zip`
+
+---
+
+© 2026 Bundit Nuntates · [Devded.com](https://devded.com)

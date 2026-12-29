@@ -6,3 +6,4 @@ Resources/AppIcon.iconset/
 *.xcuserstate
 xcuserdata/
 DerivedData/
+.wrangler/

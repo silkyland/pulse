@@ -1,0 +1,7 @@
+{
+  // Static site only: no Worker script. Deploy with: npx wrangler deploy
+  "name": "pulse-site",
+  "compatibility_date": "2026-05-01",
+  "assets": { "directory": "./public" },
+  "routes": [{ "pattern": "pulse.devded.com", "zone_name": "devded.com", "custom_domain": true }]
+}
