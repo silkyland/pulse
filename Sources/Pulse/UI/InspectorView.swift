@@ -33,6 +33,8 @@ struct InspectorPanel: View {
                 }
             }
             .scrollIndicators(.hidden)
+            // A fresh view per target: switching from a process to an app in place left the panel blank.
+            .id(state.inspector)
         }
         .frame(width: 340)
         .frame(maxHeight: .infinity)

@@ -18,7 +18,7 @@ enum TopMetric: String, CaseIterable, Identifiable {
     case cpu = "CPU", memory = "Memory"
     var id: Self { self }
 }
-enum InspectorTarget: Equatable {
+enum InspectorTarget: Hashable {
     case process(Int32)
     case group(String)
 }
